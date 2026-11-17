@@ -1,0 +1,28 @@
+# DSP Chapter Hub
+
+Web-only Next.js app for the existing Delta Sigma Pi Supabase project. It uses **Supabase Auth**, the same account and database system as `DSPapp-web`. Clerk is reserved for a later phase.
+
+## Run locally
+
+1. `npm install`
+2. Copy `.env.example` to `.env.local` and set the **same** Supabase URL and public anon key used by `DSPapp-web`.
+3. `npm run dev`
+
+The browser app is available at `http://localhost:3000`. `npm run build` and `npm run typecheck` verify the project. Do not put a Supabase service role key in a `NEXT_PUBLIC_` variable.
+
+Run `npm run format` to format the source, or `npm run format:check` to check formatting without changing files.
+
+## Current flows
+
+- Member: existing Supabase sign in, intake-based sign up, password reset, overview, events and registration, check-in, point categories and leaderboard, appeals, Bid Night voting, news, and account details.
+- Account settings: granular data consent and an account data download.
+- Officer: overview, event creation, review queues, member directory, and basic membership insights. Position-specific legacy tools are not yet ported.
+- Desktop sidebar and mobile navigation use shadcn-style Button, Card, Input, and Badge components under `src/components/ui`.
+
+The new app uses the existing dashboard RPCs, tables, RLS, and Storage configuration. It does not apply schema migrations or modify `DSPapp-web`.
+
+## Release notes
+
+This is a working web rebuild, not a replacement release. Verify all roles and database actions with test accounts before routing members to it. Position-specific officer tools, officer voting controls, account deletion, and the full legacy analytics suite still need parity work.
+
+The legacy voting flow checks a chapter room code in browser code; the new member voting screen preserves that behavior for compatibility. Move room-code verification into a secured database function before relying on it as an access control boundary. The existing `delete_user_account(user_uuid)` function is `SECURITY DEFINER` and does not check `auth.uid() = user_uuid` in the repository migration. The new web app does not call it; fix and verify the live function before enabling account deletion.
