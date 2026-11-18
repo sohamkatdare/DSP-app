@@ -1,6 +1,7 @@
 const sections = [
   'home',
   'events',
+  'contacts',
   'attendance',
   'points',
   'vote',

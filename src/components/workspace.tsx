@@ -10,6 +10,7 @@ import {
   ChevronRight,
   ClipboardCheck,
   Clock3,
+  ContactRound,
   Home,
   LogOut,
   Menu,
@@ -57,6 +58,7 @@ const memberNav = [
   { href: '/home', label: 'Overview', icon: Home },
   { href: '/events', label: 'Events', icon: CalendarDays },
   { href: '/attendance', label: 'Check in', icon: ClipboardCheck },
+  { href: '/contacts', label: 'Contacts', icon: ContactRound },
   { href: '/points', label: 'Points', icon: Trophy },
   { href: '/vote', label: 'Vote', icon: Vote },
 ];
@@ -73,6 +75,11 @@ const titles: Record<string, { eyebrow: string; title: string; subtitle: string 
     eyebrow: 'CHAPTER CALENDAR',
     title: 'Events',
     subtitle: 'Explore what is coming up and keep track of your plans.',
+  },
+  contacts: {
+    eyebrow: '',
+    title: 'Chapter Directory',
+    subtitle: '',
   },
   attendance: {
     eyebrow: 'EVENT CHECK IN',
@@ -527,6 +534,7 @@ function WorkspaceContent({ children }: { children: React.ReactNode }) {
                 />
               )}
               {section === 'news' && <NewsView url={data.newsletter} />}
+              {section === 'contacts' && <ContactsView />}
               {section === 'account' && (
                 <AccountView
                   data={data}
@@ -710,7 +718,7 @@ function HomeView({
     <div className="content-stack">
       <div className="hero-card">
         <div>
-          <p className="eyebrow light">YOUR NEXT CHAPTER MOMENT</p>
+          <p className="eyebrow light">YOUR NEXT EVENT</p>
           <h2>{upcoming[0]?.title || 'Your next opportunity awaits'}</h2>
           <p>
             {upcoming[0]
@@ -730,17 +738,15 @@ function HomeView({
         </div>
       </div>
       <div className="stats-grid">
-        <Metric label="TOTAL POINTS" value={String(total)} detail="This semester" icon={Trophy} />
+        <Metric label="TOTAL POINTS" value={String(total)} icon={Trophy} />
         <Metric
           label="YOUR RANK"
           value={data.points.user_points?.rank ? `#${data.points.user_points.rank}` : '—'}
-          detail="Chapter leaderboard"
           icon={BarChart3}
         />
         <Metric
           label="UPCOMING EVENTS"
           value={String(upcoming.length)}
-          detail="On the calendar"
           icon={CalendarDays}
         />
       </div>
@@ -760,7 +766,7 @@ function HomeView({
             <CardContent className="panel-content">
               <SectionTitle kicker="QUICK ACTION" title="Check in" />
               <p className="muted">
-                Have an event code? Mark your attendance and keep your record current.
+                Have an event code? Mark your attendance here.
               </p>
               <Button asChild className="mt-5">
                 <Link href="/attendance">
@@ -1024,9 +1030,7 @@ function PointsView({
   const [busy, setBusy] = useState(false);
   const points = data.points.user_points?.category_points || {};
   const appealable = [...(data.account.appealable_events || [])].sort(
-    (a, b) =>
-      new Date(b.date).getTime() - new Date(a.date).getTime() ||
-      b.id.localeCompare(a.id),
+    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime() || b.id.localeCompare(a.id),
   );
   const appeals = data.account.user_appeals || [];
   const categories = data.categories.length
@@ -1239,6 +1243,31 @@ function NewsView({ url, compact = false }: { url: string; compact?: boolean }) 
             <p className="muted">No newsletter is available yet.</p>
           )}
         </div>
+      </CardContent>
+    </Card>
+  );
+}
+const contactsSheetUrl =
+  'https://docs.google.com/spreadsheets/d/1aHfAopoL9qPSZH7_QJ3mJUlAdOdCCXJ-pt-YXplsUPw/edit?gid=1506253953#gid=1506253953';
+const contactsEmbedUrl =
+  'https://docs.google.com/spreadsheets/d/1aHfAopoL9qPSZH7_QJ3mJUlAdOdCCXJ-pt-YXplsUPw/preview?gid=1506253953';
+
+function ContactsView() {
+  return (
+    <Card>
+      <CardContent className="panel-content contacts-panel">
+        <iframe
+          className="contacts-frame"
+          src={contactsEmbedUrl}
+          title="Chapter contacts Google Sheet"
+          loading="lazy"
+        />
+        <br></br>
+        <Button asChild variant="outline" size="sm">
+            <a href={contactsSheetUrl} target="_blank" rel="noopener noreferrer">
+              Open in Google Sheets <ArrowRight size={15} />
+            </a>
+          </Button>
       </CardContent>
     </Card>
   );

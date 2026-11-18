@@ -721,6 +721,41 @@ a {
 .news-card.compact {
   padding: 0;
 }
+.contacts-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.contacts-heading .eyebrow {
+  margin-bottom: 6px;
+}
+.contacts-heading h2 {
+  margin-bottom: 0;
+}
+.contacts-frame {
+  display: block;
+  width: 100%;
+  height: min(75vh, 820px);
+  min-height: 480px;
+  border: 1px solid #eae3df;
+  border-radius: 10px;
+  background: #fff;
+}
+.contacts-help {
+  margin: 12px 0 0;
+  font-size: 12px;
+}
+@media (max-width: 720px) {
+  .contacts-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .contacts-frame {
+    min-height: 560px;
+  }
+}
 .profile-hero {
   display: flex;
   gap: 15px;
