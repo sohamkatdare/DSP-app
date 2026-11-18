@@ -76,14 +76,20 @@ function Distribution({
   const chartId = useId();
   const total = rows.reduce((sum, [, count]) => sum + count, 0);
   const remaining = rows.slice(3).reduce((sum, [, count]) => sum + count, 0);
-  const visibleRows = expanded || rows.length <= 3
-    ? rows
-    : [...rows.slice(0, 3), ['Other', remaining] as [string, number]];
+  const visibleRows =
+    expanded || rows.length <= 3
+      ? rows
+      : [...rows.slice(0, 3), ['Other', remaining] as [string, number]];
   let angle = -Math.PI / 2;
   const slices = visibleRows.map(([label, count], index) => {
     const start = angle;
     angle += (count / total) * Math.PI * 2;
-    return { label, count, color: pieColors[index % pieColors.length], path: piePath(start, angle) };
+    return {
+      label,
+      count,
+      color: pieColors[index % pieColors.length],
+      path: piePath(start, angle),
+    };
   });
   return (
     <Card>
@@ -98,8 +104,16 @@ function Distribution({
                 <circle cx="100" cy="100" r="88" fill={slices[0].color} />
               ) : (
                 slices.map((slice, index) => (
-                  <path key={index} d={slice.path} fill={slice.color} stroke="white" strokeWidth="2">
-                    <title>{slice.label}: {slice.count} ({Math.round(slice.count / total * 100)}%)</title>
+                  <path
+                    key={index}
+                    d={slice.path}
+                    fill={slice.color}
+                    stroke="white"
+                    strokeWidth="2"
+                  >
+                    <title>
+                      {slice.label}: {slice.count} ({Math.round((slice.count / total) * 100)}%)
+                    </title>
                   </path>
                 ))
               )}
@@ -107,9 +121,15 @@ function Distribution({
             <ol className="insight-list">
               {slices.map((slice, index) => (
                 <li key={index}>
-                  <span className="insight-swatch" style={{ backgroundColor: slice.color }} aria-hidden="true" />
+                  <span
+                    className="insight-swatch"
+                    style={{ backgroundColor: slice.color }}
+                    aria-hidden="true"
+                  />
                   <span className="insight-label">{slice.label}</span>
-                  <span className="insight-percent">{Math.round(slice.count / total * 100)}%</span>
+                  <span className="insight-percent">
+                    {Math.round((slice.count / total) * 100)}%
+                  </span>
                   <strong>{slice.count}</strong>
                 </li>
               ))}
@@ -129,7 +149,10 @@ function Distribution({
             onClick={() => setExpanded((current) => !current)}
           >
             {expanded ? 'Show less' : `Show all ${rows.length}`}
-            <ChevronDown className={expanded ? 'insight-chevron expanded' : 'insight-chevron'} size={16} />
+            <ChevronDown
+              className={expanded ? 'insight-chevron expanded' : 'insight-chevron'}
+              size={16}
+            />
           </Button>
         )}
       </CardContent>

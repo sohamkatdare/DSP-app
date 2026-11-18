@@ -1,5 +1,3 @@
-import { Workspace } from '@/components/workspace';
-
 const sections = [
   'home',
   'events',
@@ -15,10 +13,11 @@ const sections = [
   'insights',
   'operations',
 ] as const;
+
 export function generateStaticParams() {
   return sections.map((section) => ({ section }));
 }
-export default async function SectionPage({ params }: { params: Promise<{ section: string }> }) {
-  const { section } = await params;
-  return <Workspace section={section} />;
+
+export default function SectionPage() {
+  return null;
 }

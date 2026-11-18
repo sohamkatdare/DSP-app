@@ -181,6 +181,19 @@ a {
   display: flex;
   align-items: center;
   gap: 11px;
+  padding: 7px;
+  margin: -7px -7px 9px;
+  border-radius: 10px;
+  transition: background-color 180ms ease;
+}
+.sidebar-profile:hover,
+.sidebar-profile.active {
+  background: #ffffff1a;
+}
+.sidebar-profile:focus-visible,
+.topbar-avatar:focus-visible {
+  outline: 2px solid #e6bc63;
+  outline-offset: 3px;
 }
 .avatar,
 .topbar-avatar {
@@ -682,15 +695,31 @@ a {
   border-color: #f0c2c7;
 }
 .news-card {
-  min-height: 340px;
   display: flex;
   align-items: flex-start;
   flex-direction: column;
-  justify-content: center;
   max-width: 500px;
+  padding: 10px 0;
+}
+.news-card .big-icon {
+  margin-bottom: 22px;
+}
+.news-card .eyebrow {
+  margin-bottom: 8px;
+}
+.news-card h2 {
+  margin-bottom: 10px;
 }
 .news-card .muted {
   font-size: 13px;
+  line-height: 1.6;
+  margin-bottom: 22px;
+}
+.news-card .muted:last-child {
+  margin-bottom: 0;
+}
+.news-card.compact {
+  padding: 0;
 }
 .profile-hero {
   display: flex;

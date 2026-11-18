@@ -10,6 +10,18 @@ Web-only Next.js app for the existing Delta Sigma Pi Supabase project. It uses *
 
 The browser app is available at `http://localhost:3000`. `npm run build` and `npm run typecheck` verify the project. Do not put a Supabase service role key in a `NEXT_PUBLIC_` variable.
 
+To enable every officer action for admin accounts in the shared Supabase project, apply [`supabase/migrations/20261117_admin_officer_access.sql`](supabase/migrations/20261117_admin_officer_access.sql) in the Supabase SQL Editor. The web app alone cannot change database permissions. This migration grants admins access to event review, appeal attendance recording, and point category reordering while retaining the VP Operations permission.
+
+### Password reset links
+
+The sign-in form sends recovery emails with a redirect to the current site's `/reset-password` page. In the **same Supabase project** used by this app, open **Authentication → URL Configuration**. Set **Site URL** to the web app's `https://your-domain` address; an old Expo/mobile scheme can make the email link render as `#ZgotmplZ`, which only jumps within the email. Add each deployed site's `https://your-domain/reset-password` URL to the redirect allow list. Add `http://localhost:3000/reset-password` for local development (or the port you actually use). In **Authentication → Email Templates → Reset password**, the button must be a real link, for example:
+
+```html
+<a href="{{ .ConfirmationURL }}">Reset password</a>
+```
+
+`{{ .ConfirmationURL }}` verifies the recovery token and then redirects to the URL sent by the app. A button without an `href`, a link to an old mobile app scheme, or a hard-coded old site URL will not open this web app. After changing these settings, request a **new** reset email; existing links retain their original destination.
+
 Run `npm run format` to format the source, or `npm run format:check` to check formatting without changing files.
 
 ## Current flows

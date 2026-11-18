@@ -18,7 +18,6 @@ import {
   Search,
   Shield,
   Trophy,
-  UserRound,
   UsersRound,
   Vote,
   X,
@@ -60,8 +59,6 @@ const memberNav = [
   { href: '/attendance', label: 'Check in', icon: ClipboardCheck },
   { href: '/points', label: 'Points', icon: Trophy },
   { href: '/vote', label: 'Vote', icon: Vote },
-  { href: '/news', label: 'News', icon: Newspaper },
-  { href: '/account', label: 'Account', icon: UserRound },
 ];
 const officerNav = [
   { href: '/officer', label: 'Overview', icon: Shield },
@@ -151,14 +148,14 @@ const emptyData: Data = {
   newsletter: '',
 };
 
-export function Workspace({ section }: { section: string }) {
+export function Workspace({ children }: { children: React.ReactNode }) {
   return (
     <AuthProvider>
-      <WorkspaceContent section={section} />
+      <WorkspaceContent>{children}</WorkspaceContent>
     </AuthProvider>
   );
 }
-function WorkspaceContent({ section }: { section: string }) {
+function WorkspaceContent({ children }: { children: React.ReactNode }) {
   const { user, profile, loading: authLoading, error: authError, refreshProfile } = useAuth();
   const [data, setData] = useState<Data>(emptyData);
   const [loading, setLoading] = useState(true);
@@ -168,8 +165,14 @@ function WorkspaceContent({ section }: { section: string }) {
   const [notice, setNotice] = useState('');
   const [mobileMenu, setMobileMenu] = useState(false);
   const [busy, setBusy] = useState('');
+  useEffect(() => {
+    if (!notice) return;
+    const timeout = window.setTimeout(() => setNotice(''), 5000);
+    return () => window.clearTimeout(timeout);
+  }, [notice]);
   const router = useRouter();
   const pathname = usePathname();
+  const section = pathname.slice(1) || 'home';
   const isOfficer =
     profile?.role === 'admin' ||
     profile?.role === 'officer' ||
@@ -179,7 +182,9 @@ function WorkspaceContent({ section }: { section: string }) {
     profile?.role === 'admin' ||
     profile?.role === 'president' ||
     profile?.officer_position === 'president';
-  const isOperations = profile?.role === 'officer' && profile.officer_position === 'vp_operations';
+  const isOperations =
+    profile?.role === 'admin' ||
+    (profile?.role === 'officer' && profile.officer_position === 'vp_operations');
   const officerSection = [
     'officer',
     'officer-events',
@@ -325,10 +330,10 @@ function WorkspaceContent({ section }: { section: string }) {
       <div className="center-screen">
         <Card className="max-w-md">
           <CardHeader>
-            <CardTitle>VP Operations access required</CardTitle>
+            <CardTitle>Operations access required</CardTitle>
           </CardHeader>
           <CardContent>
-            <p>Category ordering is available to the VP of Operations.</p>
+            <p>Category ordering is available to admins and the VP of Operations.</p>
             <Button className="mt-4" asChild>
               <Link href="/officer">Back to officer overview</Link>
             </Button>
@@ -391,15 +396,21 @@ function WorkspaceContent({ section }: { section: string }) {
           </div>
         )}
         <div className="sidebar-bottom">
-          <div className="sidebar-profile">
+          <Link
+            href="/account"
+            className={`sidebar-profile ${section === 'account' ? 'active' : ''}`}
+            aria-label="Open your account"
+            aria-current={section === 'account' ? 'page' : undefined}
+            onClick={() => setMobileMenu(false)}
+          >
             <span className="avatar">{displayName.slice(0, 1).toUpperCase()}</span>
             <span>
               <strong>
-                {profile?.first_name} {profile?.last_name}
+                {profile?.first_name || displayName} {profile?.last_name}
               </strong>
               <small>{titleCase(profile?.officer_position || profile?.role || 'Member')}</small>
             </span>
-          </div>
+          </Link>
           <button className="signout" onClick={signOut}>
             <LogOut size={18} /> Sign out
           </button>
@@ -429,10 +440,18 @@ function WorkspaceContent({ section }: { section: string }) {
             <span className="topbar-status">
               <span /> Connected to your chapter
             </span>
-            <span className="topbar-avatar">{displayName.slice(0, 1).toUpperCase()}</span>
+            <Link
+              href="/account"
+              className="topbar-avatar"
+              aria-label="Open your account"
+              aria-current={section === 'account' ? 'page' : undefined}
+            >
+              {displayName.slice(0, 1).toUpperCase()}
+            </Link>
           </div>
         </header>
         <main className="page-content">
+          {children}
           <div className="page-heading">
             <div>
               <p className="eyebrow">{header.eyebrow}</p>
@@ -546,9 +565,7 @@ function WorkspaceContent({ section }: { section: string }) {
       </div>
       <nav className="mobile-bottom" aria-label="Primary navigation">
         {memberNav
-          .filter((x) =>
-            ['/home', '/events', '/attendance', '/points', '/vote', '/account'].includes(x.href),
-          )
+          .filter((x) => ['/home', '/events', '/attendance', '/points', '/vote'].includes(x.href))
           .map((item) => (
             <Link
               key={item.href}
@@ -767,6 +784,7 @@ function HomeView({
               </Button>
             </CardContent>
           </Card>
+          <NewsView url={data.newsletter} compact />
         </div>
       </div>
     </div>
@@ -959,7 +977,7 @@ function AttendanceView({
       <Card>
         <CardContent className="panel-content">
           <p className="eyebrow">HOW IT WORKS</p>
-          <h2>One code, one clear record.</h2>
+          <h2>Steps</h2>
           <div className="steps">
             <div>
               <span>01</span>
@@ -1005,7 +1023,11 @@ function PointsView({
   const [evidence, setEvidence] = useState('');
   const [busy, setBusy] = useState(false);
   const points = data.points.user_points?.category_points || {};
-  const appealable = data.account.appealable_events || [];
+  const appealable = [...(data.account.appealable_events || [])].sort(
+    (a, b) =>
+      new Date(b.date).getTime() - new Date(a.date).getTime() ||
+      b.id.localeCompare(a.id),
+  );
   const appeals = data.account.user_appeals || [];
   const categories = data.categories.length
     ? data.categories
@@ -1194,19 +1216,21 @@ function PointsView({
 function StatusBadge({ status }: { status: string }) {
   return <Badge className={`status ${status}`}>{titleCase(status)}</Badge>;
 }
-function NewsView({ url }: { url: string }) {
+function NewsView({ url, compact = false }: { url: string; compact?: boolean }) {
   return (
     <Card>
       <CardContent className="panel-content">
-        <div className="news-card">
-          <div className="big-icon">
-            <Newspaper size={26} />
-          </div>
+        <div className={compact ? 'news-card compact' : 'news-card'}>
+          {!compact && (
+            <div className="big-icon">
+              <Newspaper size={26} />
+            </div>
+          )}
           <p className="eyebrow">DSPATCH</p>
           <h2>Your chapter newsletter</h2>
           <p className="muted">Updates, opportunities, and stories from the chapter.</p>
           {url ? (
-            <Button asChild>
+            <Button asChild variant={compact ? 'outline' : 'default'}>
               <a href={url} target="_blank" rel="noopener noreferrer">
                 Read the latest issue <ArrowRight size={16} />
               </a>
