@@ -804,7 +804,7 @@ function Metric({
 }: {
   label: string;
   value: string;
-  detail: string;
+  detail?: string;
   icon: typeof Trophy;
 }) {
   return (
@@ -815,7 +815,7 @@ function Metric({
         </div>
         <p className="eyebrow">{label}</p>
         <strong>{value}</strong>
-        <p className="muted">{detail}</p>
+        {detail && <p className="muted">{detail}</p>}
       </CardContent>
     </Card>
   );
