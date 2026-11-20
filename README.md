@@ -12,6 +12,8 @@ The browser app is available at `http://localhost:3000`. `npm run build` and `np
 
 To enable every officer action for admin accounts in the shared Supabase project, apply [`supabase/migrations/20261117_admin_officer_access.sql`](supabase/migrations/20261117_admin_officer_access.sql) in the Supabase SQL Editor. The web app alone cannot change database permissions. This migration grants admins access to event review, appeal attendance recording, and point category reordering while retaining the VP Operations permission.
 
+For the admin event details dialog's Delete action, also apply [`supabase/migrations/20261119000100_admin_delete_event.sql`](supabase/migrations/20261119000100_admin_delete_event.sql). It deletes the event and its attendance, registrations, appeals, and feedback together. Existing Google Calendar entries must be removed separately because the current events table does not store their Google event IDs.
+
 ### Password reset links
 
 The sign-in form sends recovery emails with a redirect to the current site's `/reset-password` page. In the **same Supabase project** used by this app, open **Authentication → URL Configuration**. Set **Site URL** to the web app's `https://your-domain` address; an old Expo/mobile scheme can make the email link render as `#ZgotmplZ`, which only jumps within the email. Add each deployed site's `https://your-domain/reset-password` URL to the redirect allow list. Add `http://localhost:3000/reset-password` for local development (or the port you actually use). In **Authentication → Email Templates → Reset password**, the button must be a real link, for example:

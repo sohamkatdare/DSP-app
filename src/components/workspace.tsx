@@ -744,11 +744,7 @@ function HomeView({
           value={data.points.user_points?.rank ? `#${data.points.user_points.rank}` : '—'}
           icon={BarChart3}
         />
-        <Metric
-          label="UPCOMING EVENTS"
-          value={String(upcoming.length)}
-          icon={CalendarDays}
-        />
+        <Metric label="UPCOMING EVENTS" value={String(upcoming.length)} icon={CalendarDays} />
       </div>
       <div className="dashboard-grid">
         <Card>
@@ -765,9 +761,7 @@ function HomeView({
           <Card>
             <CardContent className="panel-content">
               <SectionTitle kicker="QUICK ACTION" title="Check in" />
-              <p className="muted">
-                Have an event code? Mark your attendance here.
-              </p>
+              <p className="muted">Have an event code? Mark your attendance here.</p>
               <Button asChild className="mt-5">
                 <Link href="/attendance">
                   Enter a code <ArrowRight size={16} />
@@ -1264,10 +1258,10 @@ function ContactsView() {
         />
         <br></br>
         <Button asChild variant="outline" size="sm">
-            <a href={contactsSheetUrl} target="_blank" rel="noopener noreferrer">
-              Open in Google Sheets <ArrowRight size={15} />
-            </a>
-          </Button>
+          <a href={contactsSheetUrl} target="_blank" rel="noopener noreferrer">
+            Open in Google Sheets <ArrowRight size={15} />
+          </a>
+        </Button>
       </CardContent>
     </Card>
   );
@@ -1488,6 +1482,10 @@ function OfficerEventsView({
   onNotice: (s: string) => void;
 }) {
   const [events, setEvents] = useState<Event[]>([]);
+  const isAdmin = profile?.role === 'admin';
+  const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -1498,17 +1496,16 @@ function OfficerEventsView({
   const [registerable, setRegisterable] = useState(true);
   const [pledges, setPledges] = useState(true);
   const load = useCallback(async () => {
-    const { data, error } = await requireSupabase()
+    let query = requireSupabase()
       .from('events')
       .select(
-        'id,title,start_time,end_time,location,point_value,point_type,status,description,is_registerable,available_to_pledges',
-      )
-      .eq('created_by', userId)
-      .order('start_time', { ascending: false })
-      .limit(50);
+        'id,title,start_time,end_time,location,point_value,point_type,status,description,is_registerable,available_to_pledges,code,created_by',
+      );
+    if (!isAdmin) query = query.eq('created_by', userId);
+    const { data, error } = await query.order('start_time', { ascending: false }).limit(100);
     if (error) onNotice(error.message);
     else setEvents((data || []) as Event[]);
-  }, [userId, onNotice]);
+  }, [userId, isAdmin, onNotice]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -1547,6 +1544,24 @@ function OfficerEventsView({
       onNotice(err instanceof Error ? err.message : 'Could not create event.');
     } finally {
       setBusy(false);
+    }
+  }
+  async function deleteEvent() {
+    if (!isAdmin || !selectedEvent) return;
+    setDeleting(true);
+    try {
+      const { error } = await requireSupabase().rpc('admin_delete_event', {
+        p_event_id: selectedEvent.id,
+      });
+      if (error) throw error;
+      setSelectedEvent(null);
+      setConfirmDelete(false);
+      onNotice('Event deleted. Remove its Google Calendar entry separately if it was published.');
+      await load();
+    } catch (cause) {
+      onNotice(cause instanceof Error ? cause.message : 'Could not delete event.');
+    } finally {
+      setDeleting(false);
     }
   }
   return (
@@ -1639,24 +1654,113 @@ function OfficerEventsView({
       </Card>
       <Card>
         <CardContent className="panel-content">
-          <SectionTitle kicker="YOUR EVENTS" title="Recently created" />
+          <SectionTitle
+            kicker={isAdmin ? 'CHAPTER EVENTS' : 'YOUR EVENTS'}
+            title="Recently created"
+          />
           <div className="appeal-list">
             {events.length ? (
               events.map((event) => (
-                <div className="appeal-row" key={event.id}>
+                <button
+                  type="button"
+                  className="appeal-row event-detail-trigger"
+                  key={event.id}
+                  onClick={() => {
+                    setSelectedEvent(event);
+                    setConfirmDelete(false);
+                  }}
+                >
                   <div>
                     <strong>{event.title}</strong>
                     <p>{formatDate(event.start_time)}</p>
                   </div>
-                  <StatusBadge status={event.status || 'pending'} />
-                </div>
+                  <span className="event-row-end">
+                    <StatusBadge status={event.status || 'pending'} />
+                    <ChevronRight size={17} aria-hidden="true" />
+                  </span>
+                </button>
               ))
             ) : (
-              <p className="muted">You have not created an event yet.</p>
+              <p className="muted">
+                {isAdmin ? 'No events found.' : 'You have not created an event yet.'}
+              </p>
             )}
           </div>
         </CardContent>
       </Card>
+      <Dialog
+        open={Boolean(selectedEvent)}
+        onOpenChange={(open) => {
+          if (!open && !deleting) {
+            setSelectedEvent(null);
+            setConfirmDelete(false);
+          }
+        }}
+      >
+        <DialogContent>
+          {selectedEvent && (
+            <>
+              <p className="eyebrow">EVENT DETAILS</p>
+              <DialogTitle>{selectedEvent.title}</DialogTitle>
+              <DialogDescription>
+                {formatDate(selectedEvent.start_time)} ·{' '}
+                {selectedEvent.location || 'Location not set'}
+              </DialogDescription>
+              <div className="event-detail-list">
+                <div>
+                  <span>Status</span>
+                  <StatusBadge status={selectedEvent.status || 'pending'} />
+                </div>
+                <div>
+                  <span>Ends</span>
+                  <strong>{formatDate(selectedEvent.end_time)}</strong>
+                </div>
+                <div>
+                  <span>Point category</span>
+                  <strong>{titleCase(selectedEvent.point_type || 'No points')}</strong>
+                </div>
+                <div>
+                  <span>Points</span>
+                  <strong>{selectedEvent.point_value || 0}</strong>
+                </div>
+                <div>
+                  <span>Check-in code</span>
+                  <strong className="event-code">{selectedEvent.code || 'Not assigned yet'}</strong>
+                </div>
+              </div>
+              {selectedEvent.description && (
+                <p className="muted event-detail-description">{selectedEvent.description}</p>
+              )}
+              {isAdmin && (
+                <div className="event-detail-actions">
+                  {confirmDelete ? (
+                    <>
+                      <p className="form-message" role="alert">
+                        Delete this event and its attendance, registrations, appeals, and feedback?
+                        This cannot be undone. Any Google Calendar entry must be removed separately.
+                      </p>
+                      <Button
+                        variant="outline"
+                        disabled={deleting}
+                        onClick={() => setConfirmDelete(false)}
+                      >
+                        Cancel
+                      </Button>
+                      <Button disabled={deleting} onClick={() => void deleteEvent()}>
+                        {deleting ? 'Deleting…' : 'Confirm delete'}
+                      </Button>
+                    </>
+                  ) : (
+                    <Button variant="outline" onClick={() => setConfirmDelete(true)}>
+                      Delete event
+                    </Button>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

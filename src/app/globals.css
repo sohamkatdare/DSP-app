@@ -677,6 +677,69 @@ a {
   color: #8b838c;
   margin: 3px 0 0;
 }
+.event-detail-trigger {
+  width: 100%;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  border-right: 0;
+  border-bottom: 0;
+  border-left: 0;
+}
+.event-detail-trigger:hover {
+  background: #f8f3fa;
+}
+.event-detail-trigger:focus-visible {
+  outline: 2px solid #713593;
+  outline-offset: 2px;
+}
+.event-row-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.event-row-end > svg {
+  color: #8b718f;
+}
+.event-detail-list {
+  display: grid;
+  gap: 0;
+  margin-top: 22px;
+}
+.event-detail-list > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid #eee8e7;
+  font-size: 13px;
+}
+.event-detail-list > div > span:first-child {
+  color: #78717f;
+}
+.event-detail-list strong {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.event-code {
+  letter-spacing: 0.12em;
+  color: #713593;
+}
+.event-detail-description {
+  margin-top: 18px;
+  white-space: pre-wrap;
+}
+.event-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 24px;
+}
+.event-detail-actions .form-message {
+  flex-basis: 100%;
+}
 .status {
   color: #7f5e41;
   background: #fff6e1;
