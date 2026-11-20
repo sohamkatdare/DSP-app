@@ -30,3 +30,5 @@ $$;
 
 REVOKE ALL ON FUNCTION public.admin_delete_event(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.admin_delete_event(uuid) TO authenticated;
+
+NOTIFY pgrst, 'reload schema';

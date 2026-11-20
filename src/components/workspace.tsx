@@ -170,13 +170,20 @@ function WorkspaceContent({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState('');
   const hasLoadedRef = useRef(false);
   const [notice, setNotice] = useState('');
+  const [noticeLeaving, setNoticeLeaving] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [busy, setBusy] = useState('');
   useEffect(() => {
     if (!notice) return;
-    const timeout = window.setTimeout(() => setNotice(''), 5000);
+    setNoticeLeaving(false);
+    const timeout = window.setTimeout(() => setNoticeLeaving(true), 4700);
     return () => window.clearTimeout(timeout);
   }, [notice]);
+  useEffect(() => {
+    if (!notice || !noticeLeaving) return;
+    const timeout = window.setTimeout(() => setNotice(''), 300);
+    return () => window.clearTimeout(timeout);
+  }, [notice, noticeLeaving]);
   const router = useRouter();
   const pathname = usePathname();
   const section = pathname.slice(1) || 'home';
@@ -479,9 +486,9 @@ function WorkspaceContent({ children }: { children: React.ReactNode }) {
             </Button>
           </div>
           {notice && (
-            <div className="notice" role="status">
+            <div className={`notice ${noticeLeaving ? 'leaving' : ''}`} role="status">
               {notice}
-              <button aria-label="Dismiss" onClick={() => setNotice('')}>
+              <button aria-label="Dismiss" onClick={() => setNoticeLeaving(true)}>
                 <X size={16} />
               </button>
             </div>
@@ -1559,7 +1566,13 @@ function OfficerEventsView({
       onNotice('Event deleted. Remove its Google Calendar entry separately if it was published.');
       await load();
     } catch (cause) {
-      onNotice(cause instanceof Error ? cause.message : 'Could not delete event.');
+      onNotice(
+        typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === 'PGRST202'
+          ? 'Event deletion is not enabled in Supabase yet. Apply the admin_delete_event database migration.'
+          : cause instanceof Error
+            ? cause.message
+            : 'Could not delete event.',
+      );
     } finally {
       setDeleting(false);
     }
