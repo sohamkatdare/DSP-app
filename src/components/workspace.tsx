@@ -12,6 +12,11 @@ import {
   Clock3,
   ContactRound,
   Home,
+  ListOrdered,
+  LibraryBig,
+  Megaphone,
+  ChartPie,
+  GraduationCap,
   LogOut,
   Menu,
   Newspaper,
@@ -53,12 +58,19 @@ import { BrandMark } from '@/components/brand-mark';
 import { AccountAnalytics } from '@/components/account-analytics';
 import { PointTracker } from '@/components/point-tracker';
 import { OperationsCategories, type OrderedCategory } from '@/components/operations';
+import { TestBankReview } from '@/components/test-bank-review';
+import { TestBankLibrary } from '@/components/test-bank-library';
+import { MarketingTools } from '@/components/marketing-tools';
+import { CensusView } from '@/components/census-view';
+import { PledgesView } from '@/components/pledges-view';
+import { BidNightAdmin } from '@/components/bid-night-admin';
 
 const memberNav = [
   { href: '/home', label: 'Overview', icon: Home },
   { href: '/events', label: 'Events', icon: CalendarDays },
   { href: '/attendance', label: 'Check in', icon: ClipboardCheck },
   { href: '/contacts', label: 'Contacts', icon: ContactRound },
+  { href: '/test-bank', label: 'Test bank', icon: LibraryBig },
   { href: '/points', label: 'Points', icon: Trophy },
   { href: '/vote', label: 'Vote', icon: Vote },
 ];
@@ -132,9 +144,39 @@ const titles: Record<string, { eyebrow: string; title: string; subtitle: string 
     subtitle: 'See how the chapter is progressing.',
   },
   operations: {
-    eyebrow: 'VP OPERATIONS',
+    eyebrow: 'OFFICER WORKSPACE',
     title: 'Operations',
-    subtitle: 'Set the order of point categories and review member status.',
+    subtitle: 'Set the order of point categories.',
+  },
+  'test-bank': {
+    eyebrow: 'CHAPTER RESOURCES',
+    title: 'Test bank',
+    subtitle: 'Browse approved study materials from the chapter.',
+  },
+  'test-bank-review': {
+    eyebrow: 'OFFICER WORKSPACE',
+    title: 'Test bank reviews',
+    subtitle: 'Review study materials and award scholarship points.',
+  },
+  marketing: {
+    eyebrow: 'OFFICER WORKSPACE',
+    title: 'Marketing',
+    subtitle: 'Manage campaigns and the DSPatch link.',
+  },
+  census: {
+    eyebrow: 'OFFICER WORKSPACE',
+    title: 'Census',
+    subtitle: 'Understand chapter demographics.',
+  },
+  pledges: {
+    eyebrow: 'OFFICER WORKSPACE',
+    title: 'Pledges',
+    subtitle: 'Manage prospective member records.',
+  },
+  'bid-night': {
+    eyebrow: 'OFFICER WORKSPACE',
+    title: 'Bid Night',
+    subtitle: 'Manage voting and candidate decisions.',
   },
 };
 type Category = OrderedCategory;
@@ -199,6 +241,18 @@ function WorkspaceContent({ children }: { children: React.ReactNode }) {
   const isOperations =
     profile?.role === 'admin' ||
     (profile?.role === 'officer' && profile.officer_position === 'vp_operations');
+  const isScholarship =
+    profile?.role === 'admin' ||
+    profile?.role === 'president' ||
+    ['vp_scholarship', 'scholarship', 'president'].includes(profile?.officer_position || '');
+  const isMarketing =
+    ['admin', 'president'].includes(profile?.role || '') ||
+    ['historian', 'vp_marketing'].includes(profile?.officer_position || '');
+  const isCensus = profile?.role === 'admin' || profile?.officer_position === 'vp_dei';
+  const isPledgeEd =
+    ['admin', 'president'].includes(profile?.role || '') ||
+    profile?.officer_position === 'vp_pledge_ed';
+  const isBidNight = profile?.role === 'admin' || profile?.officer_position === 'chancellor';
   const officerSection = [
     'officer',
     'officer-events',
@@ -206,6 +260,11 @@ function WorkspaceContent({ children }: { children: React.ReactNode }) {
     'members',
     'insights',
     'operations',
+    'test-bank-review',
+    'marketing',
+    'census',
+    'pledges',
+    'bid-night',
   ].includes(section);
 
   const load = useCallback(async () => {
@@ -355,6 +414,44 @@ function WorkspaceContent({ children }: { children: React.ReactNode }) {
         </Card>
       </div>
     );
+  if (section === 'test-bank-review' && !isScholarship)
+    return (
+      <div className="center-screen">
+        <Card className="max-w-md">
+          <CardHeader>
+            <CardTitle>Scholarship access required</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p>Test bank reviews are available to scholarship officers, presidents, and admins.</p>
+            <Button className="mt-4" asChild>
+              <Link href="/officer">Back to officer overview</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  const positionPages: Record<string, boolean> = {
+    marketing: isMarketing,
+    census: isCensus,
+    pledges: isPledgeEd,
+    'bid-night': isBidNight,
+  };
+  if (section in positionPages && !positionPages[section])
+    return (
+      <div className="center-screen">
+        <Card className="max-w-md">
+          <CardHeader>
+            <CardTitle>Position access required</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p>This tool is available to the assigned officer and chapter admins.</p>
+            <Button className="mt-4" asChild>
+              <Link href="/officer">Back to officer overview</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
   const header = titles[section] || titles.home;
   const breadcrumbTitle = section === 'home' || section === 'officer' ? 'Overview' : header.title;
   const upcoming = data.events.filter((e) => new Date(e.end_time) > new Date());
@@ -378,21 +475,10 @@ function WorkspaceContent({ children }: { children: React.ReactNode }) {
             <X size={20} />
           </button>
         </div>
-        <div className="nav-group">
-          <p className="nav-label">MEMBER SPACE</p>
-          {memberNav.map((item) => (
-            <NavItem
-              key={item.href}
-              item={item}
-              active={pathname === item.href}
-              close={() => setMobileMenu(false)}
-            />
-          ))}
-        </div>
-        {isOfficer && (
-          <div className="nav-group officer-group">
-            <p className="nav-label">OFFICER SPACE</p>
-            {officerNav.map((item) => (
+        <div className="sidebar-nav">
+          <div className="nav-group">
+            <p className="nav-label">MEMBER SPACE</p>
+            {memberNav.map((item) => (
               <NavItem
                 key={item.href}
                 item={item}
@@ -400,15 +486,63 @@ function WorkspaceContent({ children }: { children: React.ReactNode }) {
                 close={() => setMobileMenu(false)}
               />
             ))}
-            {isOperations && (
-              <NavItem
-                item={{ href: '/operations', label: 'Operations', icon: BarChart3 }}
-                active={pathname === '/operations'}
-                close={() => setMobileMenu(false)}
-              />
-            )}
           </div>
-        )}
+          {isOfficer && (
+            <div className="nav-group officer-group">
+              <p className="nav-label">OFFICER SPACE</p>
+              {officerNav.map((item) => (
+                <NavItem
+                  key={item.href}
+                  item={item}
+                  active={pathname === item.href}
+                  close={() => setMobileMenu(false)}
+                />
+              ))}
+              {isOperations && (
+                <NavItem
+                  item={{ href: '/operations', label: 'Operations', icon: ListOrdered }}
+                  active={pathname === '/operations'}
+                  close={() => setMobileMenu(false)}
+                />
+              )}
+              {isScholarship && (
+                <NavItem
+                  item={{ href: '/test-bank-review', label: 'Test bank reviews', icon: LibraryBig }}
+                  active={pathname === '/test-bank-review'}
+                  close={() => setMobileMenu(false)}
+                />
+              )}
+              {isMarketing && (
+                <NavItem
+                  item={{ href: '/marketing', label: 'Marketing', icon: Megaphone }}
+                  active={pathname === '/marketing'}
+                  close={() => setMobileMenu(false)}
+                />
+              )}
+              {isCensus && (
+                <NavItem
+                  item={{ href: '/census', label: 'Census', icon: ChartPie }}
+                  active={pathname === '/census'}
+                  close={() => setMobileMenu(false)}
+                />
+              )}
+              {isPledgeEd && (
+                <NavItem
+                  item={{ href: '/pledges', label: 'Pledges', icon: GraduationCap }}
+                  active={pathname === '/pledges'}
+                  close={() => setMobileMenu(false)}
+                />
+              )}
+              {isBidNight && (
+                <NavItem
+                  item={{ href: '/bid-night', label: 'Bid Night', icon: Vote }}
+                  active={pathname === '/bid-night'}
+                  close={() => setMobileMenu(false)}
+                />
+              )}
+            </div>
+          )}
+        </div>
         <div className="sidebar-bottom">
           <Link
             href="/account"
@@ -550,7 +684,18 @@ function WorkspaceContent({ children }: { children: React.ReactNode }) {
                   onNotice={setNotice}
                 />
               )}
-              {section === 'officer' && <OfficerView profile={profile} isLeader={isLeader} />}
+              {section === 'officer' && (
+                <OfficerView
+                  profile={profile}
+                  isLeader={isLeader}
+                  isOperations={isOperations}
+                  isScholarship={isScholarship}
+                  isMarketing={isMarketing}
+                  isCensus={isCensus}
+                  isPledgeEd={isPledgeEd}
+                  isBidNight={isBidNight}
+                />
+              )}
               {section === 'officer-events' && (
                 <OfficerEventsView
                   userId={user.id}
@@ -565,15 +710,20 @@ function WorkspaceContent({ children }: { children: React.ReactNode }) {
               {section === 'members' && <MembersView />}
               {section === 'insights' && <InsightsView />}
               {section === 'operations' && (
-                <div className="content-stack">
-                  <OperationsCategories
-                    categories={data.categories}
-                    reload={load}
-                    onNotice={setNotice}
-                  />
-                  <MembersView />
-                </div>
+                <OperationsCategories
+                  categories={data.categories}
+                  reload={load}
+                  onNotice={setNotice}
+                />
               )}
+              {section === 'test-bank' && <TestBankLibrary userId={user.id} onNotice={setNotice} />}
+              {section === 'test-bank-review' && <TestBankReview onNotice={setNotice} />}
+              {section === 'marketing' && (
+                <MarketingTools userId={user.id} onNotice={setNotice} reload={load} />
+              )}
+              {section === 'census' && <CensusView />}
+              {section === 'pledges' && <PledgesView userId={user.id} onNotice={setNotice} />}
+              {section === 'bid-night' && <BidNightAdmin userId={user.id} onNotice={setNotice} />}
             </>
           )}
         </main>
@@ -1029,6 +1179,8 @@ function PointsView({
   const [reason, setReason] = useState('');
   const [evidence, setEvidence] = useState('');
   const [busy, setBusy] = useState(false);
+  const [showAllAppealable, setShowAllAppealable] = useState(false);
+  const [showAllAppeals, setShowAllAppeals] = useState(false);
   const points = data.points.user_points?.category_points || {};
   const appealable = [...(data.account.appealable_events || [])].sort(
     (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime() || b.id.localeCompare(a.id),
@@ -1120,9 +1272,9 @@ function PointsView({
               <p className="muted">
                 If you attended an event but did not receive points, tell an officer what happened.
               </p>
-              <div className="appeal-list">
+              <div className="appeal-list" id="appealable-events-list">
                 {appealable.length ? (
-                  appealable.map((event) => (
+                  (showAllAppealable ? appealable : appealable.slice(0, 10)).map((event) => (
                     <div className="appeal-row" key={event.id}>
                       <div>
                         <strong>{event.title}</strong>
@@ -1146,14 +1298,27 @@ function PointsView({
                   <p className="muted">No events are eligible for an appeal right now.</p>
                 )}
               </div>
+              {appealable.length > 10 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="appeal-list-toggle"
+                  aria-expanded={showAllAppealable}
+                  aria-controls="appealable-events-list"
+                  onClick={() => setShowAllAppealable((current) => !current)}
+                >
+                  {showAllAppealable ? 'Show fewer' : `Show all ${appealable.length} events`}
+                </Button>
+              )}
             </CardContent>
           </Card>
           <Card>
             <CardContent className="panel-content">
               <SectionTitle kicker="FOLLOW UP" title="Your appeals" />
-              <div className="appeal-list">
+              <div className="appeal-list" id="your-appeals-list">
                 {appeals.length ? (
-                  appeals.map((appeal) => (
+                  (showAllAppeals ? appeals : appeals.slice(0, 10)).map((appeal) => (
                     <div className="appeal-row" key={appeal.id}>
                       <div>
                         <strong>{appeal.event?.title || 'Event appeal'}</strong>
@@ -1167,6 +1332,19 @@ function PointsView({
                   <p className="muted">You have not submitted an appeal.</p>
                 )}
               </div>
+              {appeals.length > 10 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="appeal-list-toggle"
+                  aria-expanded={showAllAppeals}
+                  aria-controls="your-appeals-list"
+                  onClick={() => setShowAllAppeals((current) => !current)}
+                >
+                  {showAllAppeals ? 'Show fewer' : `Show all ${appeals.length} appeals`}
+                </Button>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -1415,7 +1593,25 @@ function AccountView({
     </div>
   );
 }
-function OfficerView({ profile, isLeader }: { profile: Profile | null; isLeader: boolean }) {
+function OfficerView({
+  profile,
+  isLeader,
+  isOperations,
+  isScholarship,
+  isMarketing,
+  isCensus,
+  isPledgeEd,
+  isBidNight,
+}: {
+  profile: Profile | null;
+  isLeader: boolean;
+  isOperations: boolean;
+  isScholarship: boolean;
+  isMarketing: boolean;
+  isCensus: boolean;
+  isPledgeEd: boolean;
+  isBidNight: boolean;
+}) {
   return (
     <div className="content-stack">
       <div className="hero-card officer-hero">
@@ -1427,6 +1623,18 @@ function OfficerView({ profile, isLeader }: { profile: Profile | null; isLeader:
         <Shield size={100} className="hero-shield" />
       </div>
       <div className="stats-grid">
+        <Card className="action-card">
+          <CardContent>
+            <CalendarDays size={24} />
+            <h2>Manage events</h2>
+            <p>Create events and follow their approval status.</p>
+            <Button variant="outline" asChild>
+              <Link href="/officer-events">
+                Manage events <ArrowRight size={16} />
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
         <Card className="action-card">
           <CardContent>
             <ClipboardCheck size={24} />
@@ -1463,6 +1671,66 @@ function OfficerView({ profile, isLeader }: { profile: Profile | null; isLeader:
             </Button>
           </CardContent>
         </Card>
+        {isOperations && (
+          <Card className="action-card">
+            <CardContent>
+              <ListOrdered size={24} />
+              <h2>Operations</h2>
+              <p>Set the order of point categories.</p>
+              <Button variant="outline" asChild>
+                <Link href="/operations">
+                  Open operations <ArrowRight size={16} />
+                </Link>
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+        {isScholarship && (
+          <Card className="action-card">
+            <CardContent>
+              <LibraryBig size={24} />
+              <h2>Test bank reviews</h2>
+              <p>Review materials and award scholarship points.</p>
+              <Button variant="outline" asChild>
+                <Link href="/test-bank-review">
+                  Review submissions <ArrowRight size={16} />
+                </Link>
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+        {isMarketing && (
+          <OfficerToolCard
+            href="/marketing"
+            title="Marketing"
+            description="Manage campaigns and the DSPatch link."
+            icon={Megaphone}
+          />
+        )}
+        {isCensus && (
+          <OfficerToolCard
+            href="/census"
+            title="Census"
+            description="Review chapter demographics."
+            icon={ChartPie}
+          />
+        )}
+        {isPledgeEd && (
+          <OfficerToolCard
+            href="/pledges"
+            title="Pledges"
+            description="Manage prospective members."
+            icon={GraduationCap}
+          />
+        )}
+        {isBidNight && (
+          <OfficerToolCard
+            href="/bid-night"
+            title="Bid Night"
+            description="Manage voting sessions and decisions."
+            icon={Vote}
+          />
+        )}
       </div>
       <Card>
         <CardContent className="panel-content">
@@ -1475,6 +1743,32 @@ function OfficerView({ profile, isLeader }: { profile: Profile | null; isLeader:
         </CardContent>
       </Card>
     </div>
+  );
+}
+function OfficerToolCard({
+  href,
+  title,
+  description,
+  icon: Icon,
+}: {
+  href: string;
+  title: string;
+  description: string;
+  icon: typeof Vote;
+}) {
+  return (
+    <Card className="action-card">
+      <CardContent>
+        <Icon size={24} />
+        <h2>{title}</h2>
+        <p>{description}</p>
+        <Button variant="outline" asChild>
+          <Link href={href}>
+            Open {title} <ArrowRight size={16} />
+          </Link>
+        </Button>
+      </CardContent>
+    </Card>
   );
 }
 function OfficerEventsView({
@@ -2106,7 +2400,6 @@ function MembersView() {
   return (
     <Card>
       <CardContent className="panel-content">
-        <SectionTitle kicker="CHAPTER DIRECTORY" title="Members" />
         <div className="member-tabs" role="tablist" aria-label="Member status">
           {(['active', 'abroad', 'alumni', 'all'] as const).map((group) => (
             <button

@@ -88,6 +88,13 @@ a {
 .sidebar-top {
   padding: 28px 23px 28px;
 }
+.sidebar-nav {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #715280 transparent;
+}
 .sidebar-brand {
   display: flex;
   gap: 12px;
@@ -660,6 +667,11 @@ a {
 }
 .appeal-list {
   margin-top: 16px;
+}
+.appeal-list-toggle {
+  margin-top: 12px;
+  padding-left: 0;
+  color: #713593;
 }
 .appeal-row {
   display: flex;
@@ -1847,8 +1859,14 @@ a {
 .insight-panel {
   min-width: 0;
 }
+.insight-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
 .insight-panel h3 {
-  margin: 0 0 3px;
+  margin: 0;
   font-size: 17px;
 }
 .insight-panel > .muted {
@@ -1905,8 +1923,8 @@ a {
   padding: 14px 0;
 }
 .insight-toggle {
-  margin-top: 18px;
-  padding-inline: 0 8px;
+  flex: none;
+  padding-inline: 8px;
   color: #713593;
 }
 .insight-chevron {
@@ -2181,7 +2199,234 @@ a {
   margin-left: 3px;
   opacity: 0.8;
 }
+.test-bank-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.test-bank-heading .muted {
+  margin-top: 7px;
+}
+.test-bank-toolbar {
+  justify-content: flex-end;
+}
+.test-bank-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.test-bank-search {
+  max-width: 480px;
+  margin-top: 18px;
+}
+.test-bank-guidance {
+  margin-top: 20px;
+}
+.test-bank-upload-form {
+  margin-top: 22px;
+}
+.test-bank-upload-form select {
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid #e7dfe5;
+  border-radius: 8px;
+  background: #fff;
+  padding: 8px 12px;
+}
+.test-bank-upload-form .form-actions {
+  flex-wrap: wrap;
+}
+.test-bank-list {
+  margin-top: 12px;
+}
+.test-bank-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 14px;
+  padding: 17px 10px;
+  border: 0;
+  border-bottom: 1px solid #eee8e7;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.test-bank-row:hover,
+.test-bank-row:focus-visible {
+  background: #f7f1fb;
+}
+.test-bank-row > svg {
+  flex: none;
+  color: #713493;
+}
+.test-bank-row-details {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 4px;
+}
+.test-bank-row-details small {
+  color: #817584;
+  overflow-wrap: anywhere;
+}
+.test-bank-empty {
+  padding: 26px 0 10px;
+}
+.test-bank-detail {
+  margin-top: 20px;
+}
+.test-bank-detail p {
+  margin-bottom: 14px;
+  overflow-wrap: anywhere;
+}
+.test-bank-detail .form-actions {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  margin-top: 20px;
+}
+.test-bank-confirm {
+  margin-top: 18px;
+  padding: 16px;
+  border-radius: 10px;
+  background: #f7f1fb;
+}
+.test-bank-confirm .form-actions {
+  margin-top: 14px;
+}
+.census-summary,
+.bid-night-form-row,
+.bid-night-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+.census-chart {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin: 24px 0;
+}
+.census-pie {
+  width: min(220px, 45%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  flex: none;
+}
+.census-legend {
+  flex: 1;
+  min-width: 0;
+  list-style: none;
+  padding: 0;
+}
+.census-legend li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid #eee8e7;
+}
+.census-legend li span:nth-child(2) {
+  flex: 1;
+}
+.census-index {
+  display: grid;
+  text-align: center;
+  color: #713493;
+}
+.census-index strong {
+  font-size: 34px;
+  line-height: 1;
+}
+.census-index span {
+  font-size: 11px;
+  color: #817584;
+}
+.census-insights {
+  margin: 18px 0 0;
+  padding-left: 20px;
+}
+.census-insights li {
+  padding: 5px 0;
+}
+.pledge-form {
+  margin-bottom: 24px;
+  padding: 20px;
+  border-radius: 12px;
+  background: #f7f1fb;
+}
+.pledge-row small {
+  color: #817584;
+}
+.bid-night-form-row > label {
+  flex: 1;
+  min-width: 140px;
+}
+.bid-night-form-row select {
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid #e7dfe5;
+  border-radius: 8px;
+  background: #fff;
+  padding: 8px 12px;
+}
+.bid-night-stats {
+  justify-content: flex-start;
+  margin: 24px 0;
+}
+.bid-night-stats > div {
+  min-width: 155px;
+  padding: 14px 18px;
+  border-radius: 10px;
+  background: #f7f1fb;
+}
+.bid-night-stats small,
+.bid-night-stats strong {
+  display: block;
+}
+.bid-night-stats strong {
+  margin-top: 5px;
+  font-size: 24px;
+}
+.bid-night-actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.bid-night-callbacks {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0;
+}
+.bid-night-callbacks label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bid-night-queue {
+  margin: 16px 0;
+}
 @media (max-width: 720px) {
+  .test-bank-heading {
+    flex-direction: column;
+  }
+  .test-bank-heading.test-bank-toolbar {
+    flex-direction: row;
+  }
+  .test-bank-row {
+    flex-wrap: wrap;
+  }
+  .census-chart {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .census-pie {
+    width: min(220px, 100%);
+    align-self: center;
+  }
   .point-tracker-total {
     align-items: flex-start;
     flex-direction: column;

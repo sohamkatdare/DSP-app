@@ -6,10 +6,10 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { requireSupabase } from '@/lib/supabase';
+import { BID_NIGHT_ROOM_CODE } from '@/lib/bid-night';
 
 // The current app uses this chapter room code. This client-side check preserves
 // its behavior until the database owns room-code verification.
-const LEGACY_ROOM_CODE = 'GPJXA';
 
 type Session = {
   id: string;
@@ -17,7 +17,13 @@ type Session = {
   status: 'setup' | 'voting' | 'callbacks';
   active_candidate_id: string | null;
 };
-type Candidate = { id: string; name: string; round: number; status: string };
+type Candidate = {
+  id: string;
+  name: string;
+  round: number;
+  status: string;
+  voted_at: string | null;
+};
 type VotingState = {
   session: Session | null;
   candidate: Candidate | null;
@@ -78,7 +84,7 @@ export function VotingView({
         session.active_candidate_id
           ? db
               .from('bid_night_candidates')
-              .select('id,name,round,status')
+              .select('id,name,round,status,voted_at')
               .eq('id', session.active_candidate_id)
               .maybeSingle()
           : Promise.resolve({ data: null, error: null }),
@@ -141,7 +147,7 @@ export function VotingView({
   async function verify(event: FormEvent) {
     event.preventDefault();
     if (!state.session) return;
-    if (roomCode.trim().toUpperCase() !== LEGACY_ROOM_CODE) {
+    if (roomCode.trim().toUpperCase() !== BID_NIGHT_ROOM_CODE) {
       setError('That room code does not match. Ask the host for the current code.');
       setRoomCode('');
       return;
@@ -173,6 +179,7 @@ export function VotingView({
       !state.session ||
       state.session.status !== 'voting' ||
       !state.candidate ||
+      state.candidate.voted_at ||
       state.voted
     )
       return;
@@ -298,6 +305,12 @@ export function VotingView({
           icon={CheckCircle2}
           title="Vote submitted"
           text={`Your vote for ${state.candidate.name} is recorded. Waiting for the next candidate.`}
+        />
+      ) : state.candidate.voted_at ? (
+        <VotingMessage
+          icon={Clock3}
+          title="Voting closed"
+          text={`Voting for ${state.candidate.name} has ended. Waiting for the next candidate.`}
         />
       ) : (
         <Card>

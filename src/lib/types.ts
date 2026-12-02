@@ -73,6 +73,6 @@ export function formatDate(value: string) {
     minute: '2-digit',
   }).format(new Date(value));
 }
-export function titleCase(value: string) {
-  return value.replaceAll('_', ' ').replace(/\b\w/g, (x) => x.toUpperCase());
+export function titleCase(value: string | null | undefined) {
+  return (value || '').replaceAll('_', ' ').replace(/\b\w/g, (x) => x.toUpperCase());
 }

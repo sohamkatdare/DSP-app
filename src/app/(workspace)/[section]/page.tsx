@@ -13,6 +13,12 @@ const sections = [
   'members',
   'insights',
   'operations',
+  'test-bank',
+  'test-bank-review',
+  'marketing',
+  'census',
+  'pledges',
+  'bid-night',
 ] as const;
 
 export function generateStaticParams() {

@@ -30,6 +30,7 @@ type Insights = {
 
 const activeRoles = new Set(['brother', 'officer', 'president', 'pledge']);
 const pieColors = ['#713593', '#4d7e86', '#a673c4', '#d98b69', '#c4a34b', '#ad7d9e', '#6685b1'];
+const collapsedCategoryCount = 4;
 
 function piePoint(angle: number) {
   return { x: 100 + 88 * Math.cos(angle), y: 100 + 88 * Math.sin(angle) };
@@ -75,11 +76,11 @@ function Distribution({
   const listId = useId();
   const chartId = useId();
   const total = rows.reduce((sum, [, count]) => sum + count, 0);
-  const remaining = rows.slice(3).reduce((sum, [, count]) => sum + count, 0);
+  const remaining = rows.slice(collapsedCategoryCount).reduce((sum, [, count]) => sum + count, 0);
   const visibleRows =
-    expanded || rows.length <= 3
+    expanded || rows.length <= collapsedCategoryCount
       ? rows
-      : [...rows.slice(0, 3), ['Other', remaining] as [string, number]];
+      : [...rows.slice(0, collapsedCategoryCount), ['Other', remaining] as [string, number]];
   let angle = -Math.PI / 2;
   const slices = visibleRows.map(([label, count], index) => {
     const start = angle;
@@ -94,7 +95,26 @@ function Distribution({
   return (
     <Card>
       <CardContent className="panel-content insight-panel">
-        <h3>{title}</h3>
+        <div className="insight-panel-header">
+          <h3>{title}</h3>
+          {rows.length > collapsedCategoryCount && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="insight-toggle"
+              aria-expanded={expanded}
+              aria-controls={listId}
+              onClick={() => setExpanded((current) => !current)}
+            >
+              {expanded ? 'Show less' : `Show all ${rows.length}`}
+              <ChevronDown
+                className={expanded ? 'insight-chevron expanded' : 'insight-chevron'}
+                size={16}
+              />
+            </Button>
+          )}
+        </div>
         <p className="muted">{description}</p>
         {rows.length ? (
           <div className="insight-chart" id={listId}>
@@ -137,23 +157,6 @@ function Distribution({
           </div>
         ) : (
           <p className="muted insight-empty">{empty}</p>
-        )}
-        {rows.length > 3 && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="insight-toggle"
-            aria-expanded={expanded}
-            aria-controls={listId}
-            onClick={() => setExpanded((current) => !current)}
-          >
-            {expanded ? 'Show less' : `Show all ${rows.length}`}
-            <ChevronDown
-              className={expanded ? 'insight-chevron expanded' : 'insight-chevron'}
-              size={16}
-            />
-          </Button>
         )}
       </CardContent>
     </Card>
