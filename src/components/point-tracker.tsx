@@ -41,12 +41,26 @@ export function PointTracker({
           : 'Your chapter has not set point targets yet.'}
       </p>
       <div className="point-breakdown" aria-label="Points by category">
-        {categories.map((category) => (
-          <div key={category.name}>
-            <span>{category.display_name}</span>
-            <strong>{Number(breakdown[category.name] || 0)} pts</strong>
-          </div>
-        ))}
+        <p className="point-breakdown-heading">Earned / expected</p>
+        {categories.map((category) => {
+          const categoryEarned = Number(breakdown[category.name] || 0);
+          const categoryExpected = Math.max(0, Number(category.threshold) || 0);
+
+          return (
+            <div key={category.name}>
+              <span>{category.display_name}</span>
+              <strong
+                className="point-breakdown-value"
+                aria-label={`${categoryEarned} earned out of ${categoryExpected} expected points`}
+              >
+                {categoryEarned.toLocaleString()}
+                <span aria-hidden="true"> / </span>
+                {categoryExpected.toLocaleString()}
+                <small> pts</small>
+              </strong>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
