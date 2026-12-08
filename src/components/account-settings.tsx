@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Download, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { requireSupabase } from '@/lib/supabase';
 
@@ -43,6 +44,26 @@ export function AccountSettings({
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  async function deleteAccount() {
+    if (confirmDelete !== 'DELETE MY ACCOUNT') return;
+    setDeleting(true);
+    setError('');
+    try {
+      const db = requireSupabase();
+      const { data, error: deleteError } = await db.rpc('dsp_delete_my_account');
+      if (deleteError) throw deleteError;
+      if (data && typeof data === 'object' && 'success' in data && !data.success)
+        throw new Error(String(data.error || 'Account deletion failed.'));
+      await db.auth.signOut();
+      window.location.assign('/login');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not delete account.');
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   useEffect(() => {
     if (!userId) return;
@@ -144,71 +165,124 @@ export function AccountSettings({
   }
 
   return (
-    <div className="two-col">
+    <div className="content-stack">
+      <div className="two-col">
+        <Card>
+          <CardContent className="panel-content">
+            <div className="settings-title">
+              <div className="big-icon">
+                <ShieldCheck size={24} />
+              </div>
+              <div>
+                <p className="eyebrow">PRIVACY</p>
+                <h2>Data preferences</h2>
+              </div>
+            </div>
+            <p className="muted">
+              Choose which optional information can be used in chapter reports. You can change these
+              choices at any time.
+            </p>
+            <form onSubmit={save} className="settings-form">
+              {choices.map((choice) => (
+                <label className="consent-row" key={choice.key}>
+                  <span>
+                    <strong>{choice.title}</strong>
+                    <small>{choice.detail}</small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={consent[choice.key]}
+                    onChange={(event) =>
+                      setConsent((previous) => ({
+                        ...previous,
+                        [choice.key]: event.target.checked,
+                      }))
+                    }
+                    disabled={loading || saving}
+                  />
+                </label>
+              ))}
+              {error && (
+                <p role="alert" className="form-message">
+                  {error}
+                </p>
+              )}
+              <Button disabled={loading || saving}>
+                {saving ? 'Saving…' : 'Save preferences'}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="panel-content">
+            <p className="eyebrow">YOUR INFORMATION</p>
+            <h2>Download your data</h2>
+            <p className="muted">
+              Get a JSON copy of your profile, event participation, registrations, appeals,
+              feedback, and test bank submissions.
+            </p>
+            <Button variant="outline" disabled={exporting} onClick={() => void exportData()}>
+              <Download size={16} />
+              {exporting ? 'Preparing…' : 'Download data'}
+            </Button>
+            <p className="settings-policy">
+              Read the{' '}
+              <a
+                href="https://sites.google.com/terpmail.umd.edu/dspapp/privacy-policy?authuser=0"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                privacy policy
+              </a>
+              .
+            </p>
+          </CardContent>
+        </Card>
+      </div>
       <Card>
         <CardContent className="panel-content">
-          <div className="settings-title">
-            <div className="big-icon">
-              <ShieldCheck size={24} />
-            </div>
-            <div>
-              <p className="eyebrow">PRIVACY</p>
-              <h2>Data preferences</h2>
-            </div>
-          </div>
-          <p className="muted">
-            Choose which optional information can be used in chapter reports. You can change these
-            choices at any time.
-          </p>
-          <form onSubmit={save} className="settings-form">
-            {choices.map((choice) => (
-              <label className="consent-row" key={choice.key}>
-                <span>
-                  <strong>{choice.title}</strong>
-                  <small>{choice.detail}</small>
-                </span>
-                <input
-                  type="checkbox"
-                  checked={consent[choice.key]}
-                  onChange={(event) =>
-                    setConsent((previous) => ({ ...previous, [choice.key]: event.target.checked }))
-                  }
-                  disabled={loading || saving}
-                />
-              </label>
-            ))}
-            {error && (
-              <p role="alert" className="form-message">
-                {error}
-              </p>
-            )}
-            <Button disabled={loading || saving}>{saving ? 'Saving…' : 'Save preferences'}</Button>
-          </form>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardContent className="panel-content">
-          <p className="eyebrow">YOUR INFORMATION</p>
-          <h2>Download your data</h2>
-          <p className="muted">
-            Get a JSON copy of your profile, event participation, registrations, appeals, feedback,
-            and test bank submissions.
-          </p>
-          <Button variant="outline" disabled={exporting} onClick={() => void exportData()}>
-            <Download size={16} />
-            {exporting ? 'Preparing…' : 'Download data'}
-          </Button>
-          <p className="settings-policy">
-            Read the{' '}
+          <h2>Privacy and account</h2>
+          <p>
             <a
+              className="inline-link"
               href="https://sites.google.com/terpmail.umd.edu/dspapp/privacy-policy?authuser=0"
               target="_blank"
               rel="noopener noreferrer"
             >
-              privacy policy
+              Privacy policy
+            </a>{' '}
+            ·{' '}
+            <a
+              className="inline-link"
+              href="https://sites.google.com/terpmail.umd.edu/dspapp/terms-of-service?authuser=0"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Terms of service
             </a>
-            .
           </p>
+          <details className="mt-4">
+            <summary>Delete my account</summary>
+            <p className="muted">
+              Your profile will be removed according to the chapter deletion process. Download your
+              data first if you need a copy.
+            </p>
+            <label>
+              Type DELETE MY ACCOUNT to confirm
+              <Input
+                value={confirmDelete}
+                onChange={(event) => setConfirmDelete(event.target.value)}
+              />
+            </label>
+            <Button
+              className="mt-3"
+              variant="outline"
+              disabled={deleting || confirmDelete !== 'DELETE MY ACCOUNT'}
+              onClick={() => void deleteAccount()}
+            >
+              {deleting ? 'Deleting…' : 'Delete account'}
+            </Button>
+          </details>
         </CardContent>
       </Card>
     </div>

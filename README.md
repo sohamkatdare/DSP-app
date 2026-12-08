@@ -23,6 +23,22 @@ The position-specific officer pages use the same Supabase project. Apply these m
 
 The Pledges and Census pages use the existing `pledges` and `users` tables. The migration files do not run automatically when the web app builds.
 
+## Parity workflows added in December 2026
+
+The new web app now includes a semester report PDF, a history-preserving semester reset, member and officer position editing, point category management, separate event and appeal review tabs, member event history and feedback, and the additional event and analytics views. Apply these migrations **in order** to the same Supabase project before using the corresponding controls:
+
+1. `20261208000100_member_management.sql` — secured member updates and officer position reset.
+2. `20261208000200_semester_rollover.sql` — president-only new semester boundary. This preserves old records. Do not call the old `restart_semester()` function, which deletes them.
+3. `20261208000300_officer_cancel_event.sql` — event creator/admin cancellation.
+4. `20261208000400_self_account_deletion.sql` — removes direct access to the broken legacy deletion function and exposes a self-only soft deletion that anonymizes the member profile and feedback.
+5. `20261208000500_president_bid_night.sql` — restores president Bid Night administration access.
+6. `20261208000600_appeal_evidence.sql` — private Storage bucket and policies for appeal evidence.
+7. `20261208000700_category_management.sql` — admin and VP Operations category changes.
+8. `20261208000800_leadership_reporting_access.sql` — leadership read access to participation and feedback for reports.
+9. `20261208000900_revoke_anon_rpc_access.sql` — removes explicit anonymous execution grants from these RPCs and the legacy deletion function.
+
+The report can be generated for a selected date range and downloaded before resetting. The reset changes `current_semester_started_at`, which the existing dashboard RPCs use for current totals; it does not remove events, attendance, appeals, or feedback. The account history view can still show attended events from previous semesters. Check the live schema and RLS policies before applying these migrations; repository migrations may differ from the hosted project.
+
 ### Password reset links
 
 The sign-in form sends recovery emails with a redirect to the current site's `/reset-password` page. In the **same Supabase project** used by this app, open **Authentication → URL Configuration**. Set **Site URL** to the web app's `https://your-domain` address; an old Expo/mobile scheme can make the email link render as `#ZgotmplZ`, which only jumps within the email. Add each deployed site's `https://your-domain/reset-password` URL to the redirect allow list. Add `http://localhost:3000/reset-password` for local development (or the port you actually use). In **Authentication → Email Templates → Reset password**, the button must be a real link, for example:
@@ -46,6 +62,6 @@ The new app uses the existing dashboard RPCs, tables, RLS, and Storage configura
 
 ## Release notes
 
-This is a working web rebuild, not a replacement release. Verify all roles and database actions with test accounts before routing members to it. Account deletion and some legacy analytics still need parity work.
+This is a working web rebuild, not a replacement release. Apply the December 2026 migrations and verify all roles and database actions with test accounts before routing members to it. The report and analytics pages use the shared project's data and permissions.
 
-The legacy voting flow checks a chapter room code in browser code; the new member voting screen preserves that behavior for compatibility. Move room-code verification into a secured database function before relying on it as an access control boundary. The existing `delete_user_account(user_uuid)` function is `SECURITY DEFINER` and does not check `auth.uid() = user_uuid` in the repository migration. The new web app does not call it; fix and verify the live function before enabling account deletion.
+The legacy voting flow checks a chapter room code in browser code; the new member voting screen preserves that behavior for compatibility. Move room-code verification into a secured database function before relying on it as an access control boundary. Account deletion is a soft deletion; it does not remove the Supabase Auth record or uploaded files. Complete removal needs a separate cleanup process.

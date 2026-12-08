@@ -10,6 +10,15 @@ export type Profile = {
   majors?: string | null;
   minors?: string | null;
   phone_number?: string | null;
+  alternate_email?: string | null;
+  uid?: string | null;
+  pronouns?: string | null;
+  expected_graduation?: number | null;
+  house_membership?: string | null;
+  gender?: string | null;
+  race?: string | null;
+  sexual_orientation?: string | null;
+  living_type?: string | null;
 };
 export type Event = {
   id: string;
@@ -35,6 +44,8 @@ export type Appeal = {
   picture_url?: string | null;
   status: 'pending' | 'approved' | 'denied';
   admin_response?: string | null;
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
   created_at: string;
   event?: { title?: string; point_type?: string; point_value?: number } | null;
 };
@@ -55,6 +66,11 @@ export type AccountDashboard = {
     rankInPledgeClass?: number;
     rankInFraternity?: number;
     eventsThisSemester?: number;
+    currentStreak?: number;
+    longestStreak?: number;
+    totalInPledgeClass?: number;
+    achievements?: string[];
+    monthlyProgress?: { month: string; points?: number; events?: number }[];
     [key: string]: unknown;
   };
 };

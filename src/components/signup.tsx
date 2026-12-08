@@ -24,6 +24,9 @@ export function Signup() {
   const [intake, setIntake] = useState<Intake | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [graduation, setGraduation] = useState('');
+  const [majors, setMajors] = useState('');
+  const [race, setRace] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const router = useRouter();
@@ -92,6 +95,17 @@ export function Signup() {
         p_auth_user_id: result.data.user.id,
       });
       if (error) throw error;
+      if (graduation || majors.trim() || race.trim()) {
+        const profile = await db
+          .from('users')
+          .update({
+            expected_graduation: graduation ? Number(graduation) : null,
+            majors: majors.trim() || null,
+            race: race.trim() || null,
+          })
+          .eq('user_id', result.data.user.id);
+        if (profile.error) throw profile.error;
+      }
       router.replace('/home');
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'Could not finish account setup.');
@@ -192,6 +206,24 @@ export function Signup() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
+            </label>
+            <label>
+              Expected graduation year (optional)
+              <Input
+                type="number"
+                min="1900"
+                max="2200"
+                value={graduation}
+                onChange={(event) => setGraduation(event.target.value)}
+              />
+            </label>
+            <label>
+              Majors or intended majors (optional)
+              <Input value={majors} onChange={(event) => setMajors(event.target.value)} />
+            </label>
+            <label>
+              Race or ethnicity (optional)
+              <Input value={race} onChange={(event) => setRace(event.target.value)} />
             </label>
             {message && (
               <p className="form-message" role="status">

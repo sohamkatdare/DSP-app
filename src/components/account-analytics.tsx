@@ -126,6 +126,17 @@ export function AccountAnalytics({
     ? Math.round((stats.attendedEvents / stats.completedEvents) * 100)
     : 0;
   const categoryPoints = points.user_points?.category_points || {};
+  const achievementNames: Record<string, string> = {
+    streak_starter: 'Streak Starter',
+    iron_brother: 'Iron Brother',
+    unstoppable: 'Unstoppable',
+    legend_streak: 'Legend Streak',
+    first_timer: 'First Timer',
+    ten_strong: 'Ten Strong',
+    silver_brother: 'Silver Brother',
+    gold_brother: 'Gold Brother',
+    diamond_brother: 'Diamond Brother',
+  };
   return (
     <Card>
       <CardContent className="panel-content">
@@ -196,6 +207,63 @@ export function AccountAnalytics({
             </details>
           </div>
         )}
+        <div className="analytics-accordion mt-4">
+          <details>
+            <summary>Streaks and rankings</summary>
+            <div className="analytics-detail">
+              <div>
+                <span>Current streak</span>
+                <strong>{account.analytics?.currentStreak ?? 0}</strong>
+              </div>
+              <div>
+                <span>Longest streak</span>
+                <strong>{account.analytics?.longestStreak ?? 0}</strong>
+              </div>
+              <div>
+                <span>Pledge-class rank</span>
+                <strong>
+                  {account.analytics?.rankInPledgeClass
+                    ? `${account.analytics.rankInPledgeClass} / ${account.analytics.totalInPledgeClass || '—'}`
+                    : '—'}
+                </strong>
+              </div>
+              <div>
+                <span>This semester</span>
+                <strong>{account.analytics?.eventsThisSemester ?? 0} events</strong>
+              </div>
+            </div>
+          </details>
+          <details>
+            <summary>Achievements ({account.analytics?.achievements?.length || 0})</summary>
+            <div className="analytics-detail">
+              {account.analytics?.achievements?.length ? (
+                account.analytics.achievements.map((key) => (
+                  <div key={key}>
+                    <span>{achievementNames[key] || key.replaceAll('_', ' ')}</span>
+                    <strong>Unlocked</strong>
+                  </div>
+                ))
+              ) : (
+                <p className="muted">Attend events to unlock achievements.</p>
+              )}
+            </div>
+          </details>
+          <details>
+            <summary>Monthly progress</summary>
+            <div className="analytics-detail">
+              {account.analytics?.monthlyProgress?.length ? (
+                account.analytics.monthlyProgress.map((item, index) => (
+                  <div key={index}>
+                    <span>{item.month}</span>
+                    <strong>{item.points ?? item.events ?? 0}</strong>
+                  </div>
+                ))
+              ) : (
+                <p className="muted">No monthly progress yet.</p>
+              )}
+            </div>
+          </details>
+        </div>
       </CardContent>
     </Card>
   );

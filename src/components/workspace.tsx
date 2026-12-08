@@ -64,6 +64,13 @@ import { MarketingTools } from '@/components/marketing-tools';
 import { CensusView } from '@/components/census-view';
 import { PledgesView } from '@/components/pledges-view';
 import { BidNightAdmin } from '@/components/bid-night-admin';
+import { MemberManagement } from '@/components/member-management';
+import { SemesterReport } from '@/components/semester-report';
+import { MemberEventHistory } from '@/components/member-event-history';
+import { OfficerPositions } from '@/components/officer-positions';
+import { FeedbackInbox, MemberProgress } from '@/components/leadership-tools';
+import { AdvancedAnalytics } from '@/components/advanced-analytics';
+import { AppealEvidenceLink } from '@/components/appeal-evidence-link';
 
 const memberNav = [
   { href: '/home', label: 'Overview', icon: Home },
@@ -142,6 +149,21 @@ const titles: Record<string, { eyebrow: string; title: string; subtitle: string 
     eyebrow: 'OFFICER WORKSPACE',
     title: 'Insights',
     subtitle: 'See how the chapter is progressing.',
+  },
+  'semester-report': {
+    eyebrow: 'CHAPTER LEADERSHIP',
+    title: 'Semester report',
+    subtitle: 'Review the semester and start the next one.',
+  },
+  'member-feedback': {
+    eyebrow: 'CHAPTER LEADERSHIP',
+    title: 'Member feedback',
+    subtitle: 'Respond to chapter feedback.',
+  },
+  'member-progress': {
+    eyebrow: 'CHAPTER LEADERSHIP',
+    title: 'Member progress',
+    subtitle: 'Review point thresholds across the chapter.',
   },
   operations: {
     eyebrow: 'OFFICER WORKSPACE',
@@ -252,13 +274,16 @@ function WorkspaceContent({ children }: { children: React.ReactNode }) {
   const isPledgeEd =
     ['admin', 'president'].includes(profile?.role || '') ||
     profile?.officer_position === 'vp_pledge_ed';
-  const isBidNight = profile?.role === 'admin' || profile?.officer_position === 'chancellor';
+  const isBidNight = isLeader || profile?.officer_position === 'chancellor';
   const officerSection = [
     'officer',
     'officer-events',
     'reviews',
     'members',
     'insights',
+    'semester-report',
+    'member-feedback',
+    'member-progress',
     'operations',
     'test-bank-review',
     'marketing',
@@ -289,7 +314,7 @@ function WorkspaceContent({ children }: { children: React.ReactNode }) {
         db.from('event_registration').select('event_id').eq('user_id', user.id),
         db
           .from('point_categories')
-          .select('id,name,display_name,threshold,is_active,sort_order')
+          .select('id,name,display_name,threshold,is_active,sort_order,color,icon')
           .eq('is_active', true)
           .order('sort_order', { ascending: true }),
         db.from('app_settings').select('value').eq('key', 'newsletter_url').maybeSingle(),
@@ -414,6 +439,14 @@ function WorkspaceContent({ children }: { children: React.ReactNode }) {
         </Card>
       </div>
     );
+  if (['semester-report', 'member-feedback', 'member-progress'].includes(section) && !isLeader)
+    return (
+      <div className="center-screen">
+        <Card>
+          <CardContent className="panel-content">President access required.</CardContent>
+        </Card>
+      </div>
+    );
   if (section === 'test-bank-review' && !isScholarship)
     return (
       <div className="center-screen">
@@ -502,6 +535,31 @@ function WorkspaceContent({ children }: { children: React.ReactNode }) {
                 <NavItem
                   item={{ href: '/operations', label: 'Operations', icon: ListOrdered }}
                   active={pathname === '/operations'}
+                  close={() => setMobileMenu(false)}
+                />
+              )}
+              {isLeader && (
+                <NavItem
+                  item={{ href: '/semester-report', label: 'Semester report', icon: BarChart3 }}
+                  active={pathname === '/semester-report'}
+                  close={() => setMobileMenu(false)}
+                />
+              )}
+              {isLeader && (
+                <NavItem
+                  item={{
+                    href: '/member-feedback',
+                    label: 'Member feedback',
+                    icon: ClipboardCheck,
+                  }}
+                  active={pathname === '/member-feedback'}
+                  close={() => setMobileMenu(false)}
+                />
+              )}
+              {isLeader && (
+                <NavItem
+                  item={{ href: '/member-progress', label: 'Member progress', icon: Trophy }}
+                  active={pathname === '/member-progress'}
                   close={() => setMobileMenu(false)}
                 />
               )}
@@ -707,14 +765,35 @@ function WorkspaceContent({ children }: { children: React.ReactNode }) {
               {section === 'reviews' && (
                 <ReviewsView userId={user.id} isLeader={isLeader} onNotice={setNotice} />
               )}
-              {section === 'members' && <MembersView />}
-              {section === 'insights' && <InsightsView />}
+              {section === 'members' &&
+                (isOperations || isLeader ? (
+                  <MemberManagement currentUserId={user.id} onNotice={setNotice} />
+                ) : (
+                  <MembersView />
+                ))}
+              {section === 'insights' && (
+                <div className="content-stack">
+                  <InsightsView />
+                  <AdvancedAnalytics
+                    position={profile?.officer_position || null}
+                    leader={isLeader}
+                  />
+                </div>
+              )}
+              {section === 'semester-report' && (
+                <SemesterReport onNotice={setNotice} onReset={load} />
+              )}
+              {section === 'member-feedback' && <FeedbackInbox onNotice={setNotice} />}
+              {section === 'member-progress' && <MemberProgress onNotice={setNotice} />}
               {section === 'operations' && (
-                <OperationsCategories
-                  categories={data.categories}
-                  reload={load}
-                  onNotice={setNotice}
-                />
+                <div className="content-stack">
+                  <OperationsCategories
+                    categories={data.categories}
+                    reload={load}
+                    onNotice={setNotice}
+                  />
+                  <OfficerPositions onNotice={setNotice} />
+                </div>
               )}
               {section === 'test-bank' && <TestBankLibrary userId={user.id} onNotice={setNotice} />}
               {section === 'test-bank-review' && <TestBankReview onNotice={setNotice} />}
@@ -985,14 +1064,55 @@ function EventsView({
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('upcoming');
   const [type, setType] = useState('all');
+  const [registrationFilter, setRegistrationFilter] = useState('all');
+  const [calendar, setCalendar] = useState(false);
+  const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
+  const [registrants, setRegistrants] = useState<string[]>([]);
+  const [month, setMonth] = useState(() => new Date());
   const types = [...new Set(data.events.map((e) => e.point_type).filter(Boolean))] as string[];
   const filtered = data.events.filter((e) => {
     const upcoming = new Date(e.end_time) >= new Date();
     return (
       (filter === 'all' || (filter === 'upcoming' ? upcoming : !upcoming)) &&
       (type === 'all' || e.point_type === type) &&
+      (registrationFilter === 'all' ||
+        Boolean(e.is_registerable) === (registrationFilter === 'open')) &&
       `${e.title} ${e.location || ''}`.toLowerCase().includes(query.toLowerCase()) &&
       (profile?.role !== 'pledge' || (upcoming && e.available_to_pledges))
+    );
+  });
+  async function openEvent(event: Event) {
+    setSelectedEvent(event);
+    setRegistrants([]);
+    if (!event.is_registerable) return;
+    const db = requireSupabase();
+    const registrations = await db
+      .from('event_registration')
+      .select('user_id')
+      .eq('event_id', event.id);
+    if (registrations.error || !registrations.data?.length) return;
+    const users = await db
+      .from('users')
+      .select('user_id,first_name,last_name')
+      .in(
+        'user_id',
+        registrations.data.map((row) => row.user_id),
+      );
+    if (!users.error)
+      setRegistrants(
+        (users.data || []).map((row) => `${row.first_name || ''} ${row.last_name || ''}`.trim()),
+      );
+  }
+  const monthEvents = filtered.filter((event) => {
+    const date = new Date(event.start_time);
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/New_York',
+      month: 'numeric',
+      year: 'numeric',
+    }).formatToParts(date);
+    return (
+      Number(parts.find((part) => part.type === 'month')?.value) === month.getMonth() + 1 &&
+      Number(parts.find((part) => part.type === 'year')?.value) === month.getFullYear()
     );
   });
   return (
@@ -1029,6 +1149,22 @@ function EventsView({
               </option>
             ))}
           </select>
+          <select
+            aria-label="Registration availability"
+            value={registrationFilter}
+            onChange={(event) => setRegistrationFilter(event.target.value)}
+          >
+            <option value="all">All registration types</option>
+            <option value="open">Registerable</option>
+            <option value="closed">Non-registerable</option>
+          </select>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setCalendar((current) => !current)}
+          >
+            {calendar ? 'List view' : 'Calendar view'}
+          </Button>
         </CardContent>
       </Card>
       <Card>
@@ -1037,15 +1173,137 @@ function EventsView({
             kicker="CHAPTER CALENDAR"
             title={`${filtered.length} event${filtered.length === 1 ? '' : 's'}`}
           />
-          <EventList
-            events={filtered}
-            registrations={data.registrations}
-            profile={profile}
-            onRegister={onRegister}
-            busy={busy}
-          />
+          {calendar ? (
+            <>
+              <div className="flex items-center justify-between gap-3 mb-4">
+                <Button
+                  variant="outline"
+                  onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
+                >
+                  Previous
+                </Button>
+                <strong>
+                  {month.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+                </strong>
+                <Button
+                  variant="outline"
+                  onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
+                >
+                  Next
+                </Button>
+              </div>
+              <div className="grid grid-cols-7 gap-1">
+                {Array.from(
+                  { length: new Date(month.getFullYear(), month.getMonth(), 1).getDay() },
+                  (_, index) => (
+                    <span key={`pad-${index}`} />
+                  ),
+                )}
+                {Array.from(
+                  { length: new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate() },
+                  (_, index) => {
+                    const day = index + 1;
+                    const matches = monthEvents.filter(
+                      (event) =>
+                        Number(
+                          new Intl.DateTimeFormat('en-US', {
+                            timeZone: 'America/New_York',
+                            day: 'numeric',
+                          }).format(new Date(event.start_time)),
+                        ) === day,
+                    );
+                    return (
+                      <div key={day} className="border rounded p-2 min-h-20">
+                        <strong>{day}</strong>
+                        {matches.map((event) => (
+                          <button
+                            type="button"
+                            key={event.id}
+                            className="block text-left text-xs underline mt-1"
+                            onClick={() => void openEvent(event)}
+                          >
+                            {event.title}
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  },
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <EventList
+                events={filtered}
+                registrations={data.registrations}
+                profile={profile}
+                onRegister={onRegister}
+                busy={busy}
+              />
+              {filtered.map((event) => (
+                <Button
+                  key={event.id}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void openEvent(event)}
+                >
+                  Details: {event.title}
+                </Button>
+              ))}
+            </>
+          )}
         </CardContent>
       </Card>
+      <Dialog
+        open={Boolean(selectedEvent)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedEvent(null);
+        }}
+      >
+        <DialogContent>
+          {selectedEvent && (
+            <>
+              <DialogTitle>{selectedEvent.title}</DialogTitle>
+              <DialogDescription>
+                {formatDate(selectedEvent.start_time)} ·{' '}
+                {selectedEvent.location || 'Location to be announced'}
+              </DialogDescription>
+              <p>{selectedEvent.description || 'No description provided.'}</p>
+              <p>Ends: {formatDate(selectedEvent.end_time)}</p>
+              <p>
+                {selectedEvent.point_value || 0} {titleCase(selectedEvent.point_type || 'No')}{' '}
+                points
+              </p>
+              <p>
+                {selectedEvent.is_registerable
+                  ? `${registrants.length} registered`
+                  : 'Registration unavailable'}
+              </p>
+              {registrants.length > 0 && (
+                <details>
+                  <summary>Registered members</summary>
+                  <ul>
+                    {registrants.map((name, index) => (
+                      <li key={index}>{name}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+              {selectedEvent.is_registerable && onRegister && (
+                <Button
+                  onClick={() => {
+                    onRegister(selectedEvent);
+                    setSelectedEvent(null);
+                  }}
+                >
+                  {data.registrations.has(selectedEvent.id) ? 'Unregister' : 'Register'}
+                </Button>
+              )}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -1062,6 +1320,11 @@ function AttendanceView({
 }) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const [feedbackEvent, setFeedbackEvent] = useState<{ id: string; title: string } | null>(null);
+  const [feedbackRating, setFeedbackRating] = useState(5);
+  const [feedbackAgain, setFeedbackAgain] = useState(true);
+  const [feedbackOrganized, setFeedbackOrganized] = useState(true);
+  const [feedbackComment, setFeedbackComment] = useState('');
   async function checkIn(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -1095,10 +1358,34 @@ function AttendanceView({
         throw inserted.error;
       }
       setCode('');
+      setFeedbackEvent({ id: event.id, title: event.title });
       onNotice(`You're checked in for ${event.title}.`);
       await reload();
     } catch (err) {
       onNotice(err instanceof Error ? err.message : 'Could not check in.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function submitFeedback(e: FormEvent) {
+    e.preventDefault();
+    if (!feedbackEvent) return;
+    setBusy(true);
+    try {
+      const { error } = await requireSupabase().from('event_feedback').insert({
+        user_id: userId,
+        event_id: feedbackEvent.id,
+        rating: feedbackRating,
+        comments: feedbackComment.trim(),
+        would_attend_again: feedbackAgain,
+        well_organized: feedbackOrganized,
+      });
+      if (error) throw error;
+      setFeedbackEvent(null);
+      setFeedbackComment('');
+      onNotice('Thanks for your event feedback.');
+    } catch (cause) {
+      onNotice(cause instanceof Error ? cause.message : 'Could not submit feedback.');
     } finally {
       setBusy(false);
     }
@@ -1131,6 +1418,64 @@ function AttendanceView({
           </form>
         </CardContent>
       </Card>
+      <Dialog
+        open={Boolean(feedbackEvent)}
+        onOpenChange={(open) => {
+          if (!open && !busy) setFeedbackEvent(null);
+        }}
+      >
+        <DialogContent>
+          {feedbackEvent && (
+            <>
+              <DialogTitle>How was {feedbackEvent.title}?</DialogTitle>
+              <DialogDescription>Your feedback helps officers improve events.</DialogDescription>
+              <form className="stack-form" onSubmit={submitFeedback}>
+                <label>
+                  Rating
+                  <select
+                    value={feedbackRating}
+                    onChange={(event) => setFeedbackRating(Number(event.target.value))}
+                  >
+                    {[1, 2, 3, 4, 5].map((value) => (
+                      <option key={value} value={value}>
+                        {value} star{value === 1 ? '' : 's'}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Would you attend again?
+                  <select
+                    value={String(feedbackAgain)}
+                    onChange={(event) => setFeedbackAgain(event.target.value === 'true')}
+                  >
+                    <option value="true">Yes</option>
+                    <option value="false">No</option>
+                  </select>
+                </label>
+                <label>
+                  Well organized?
+                  <select
+                    value={String(feedbackOrganized)}
+                    onChange={(event) => setFeedbackOrganized(event.target.value === 'true')}
+                  >
+                    <option value="true">Yes</option>
+                    <option value="false">No</option>
+                  </select>
+                </label>
+                <label>
+                  Comments
+                  <textarea
+                    value={feedbackComment}
+                    onChange={(event) => setFeedbackComment(event.target.value)}
+                  />
+                </label>
+                <Button disabled={busy}>Send feedback</Button>
+              </form>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
       <Card>
         <CardContent className="panel-content">
           <p className="eyebrow">HOW IT WORKS</p>
@@ -1178,6 +1523,7 @@ function PointsView({
   const [dialogOpen, setDialogOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [evidence, setEvidence] = useState('');
+  const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [showAllAppealable, setShowAllAppealable] = useState(false);
   const [showAllAppeals, setShowAllAppeals] = useState(false);
@@ -1199,19 +1545,29 @@ function PointsView({
     if (!selected) return;
     setBusy(true);
     try {
-      const { error } = await requireSupabase()
-        .from('point_appeal')
-        .insert({
-          event_id: selected,
-          user_id: userId,
-          appeal_reason: reason.trim(),
-          picture_url: evidence.trim() || null,
-          status: 'pending',
-        });
+      let picture = evidence.trim() || null;
+      if (evidenceFile) {
+        if (evidenceFile.size > 10 * 1024 * 1024)
+          throw new Error('Evidence must be 10 MB or smaller.');
+        const path = `${userId}/${crypto.randomUUID()}-${evidenceFile.name.replace(/[^a-zA-Z0-9.\-_]/g, '_')}`;
+        const uploaded = await requireSupabase()
+          .storage.from('appeal-evidence')
+          .upload(path, evidenceFile);
+        if (uploaded.error) throw uploaded.error;
+        picture = path;
+      }
+      const { error } = await requireSupabase().from('point_appeal').insert({
+        event_id: selected,
+        user_id: userId,
+        appeal_reason: reason.trim(),
+        picture_url: picture,
+        status: 'pending',
+      });
       if (error) throw error;
       setDialogOpen(false);
       setReason('');
       setEvidence('');
+      setEvidenceFile(null);
       onNotice('Your appeal was submitted for officer review.');
       await reload();
     } catch (err) {
@@ -1382,6 +1738,14 @@ function PointsView({
                 placeholder="https://…"
               />
             </label>
+            <label>
+              Or upload evidence (image or PDF, 10 MB max)
+              <Input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,application/pdf"
+                onChange={(event) => setEvidenceFile(event.target.files?.[0] || null)}
+              />
+            </label>
             <div className="form-actions">
               <DialogClose asChild>
                 <Button type="button" variant="outline" disabled={busy}>
@@ -1400,6 +1764,28 @@ function StatusBadge({ status }: { status: string }) {
   return <Badge className={`status ${status}`}>{titleCase(status)}</Badge>;
 }
 function NewsView({ url, compact = false }: { url: string; compact?: boolean }) {
+  const [liveUrl, setLiveUrl] = useState(url);
+  useEffect(() => setLiveUrl(url), [url]);
+  useEffect(() => {
+    const channel = requireSupabase()
+      .channel('dspatch-newsletter')
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'app_settings',
+          filter: 'key=eq.newsletter_url',
+        },
+        (payload) => {
+          if (typeof payload.new.value === 'string') setLiveUrl(payload.new.value);
+        },
+      )
+      .subscribe();
+    return () => {
+      void requireSupabase().removeChannel(channel);
+    };
+  }, []);
   return (
     <Card>
       <CardContent className="panel-content">
@@ -1412,14 +1798,22 @@ function NewsView({ url, compact = false }: { url: string; compact?: boolean }) 
           <p className="eyebrow">DSPATCH</p>
           <h2>Your chapter newsletter</h2>
           <p className="muted">Updates, opportunities, and stories from the chapter.</p>
-          {url ? (
+          {liveUrl ? (
             <Button asChild variant={compact ? 'outline' : 'default'}>
-              <a href={url} target="_blank" rel="noopener noreferrer">
+              <a href={liveUrl} target="_blank" rel="noopener noreferrer">
                 Read the latest issue <ArrowRight size={16} />
               </a>
             </Button>
           ) : (
             <p className="muted">No newsletter is available yet.</p>
+          )}
+          {liveUrl && !compact && (
+            <iframe
+              title="DSPatch newsletter"
+              src={liveUrl}
+              sandbox="allow-same-origin allow-scripts allow-popups allow-forms"
+              className="w-full h-[70vh] mt-5 border-0"
+            />
           )}
         </div>
       </CardContent>
@@ -1467,6 +1861,18 @@ function AccountView({
   const [last, setLast] = useState(profile?.last_name || '');
   const [majors, setMajors] = useState(profile?.majors || '');
   const [minors, setMinors] = useState(profile?.minors || '');
+  const [personal, setPersonal] = useState({
+    phone_number: profile?.phone_number || '',
+    uid: profile?.uid || '',
+    pronouns: profile?.pronouns || '',
+    expected_graduation: profile?.expected_graduation ? String(profile.expected_graduation) : '',
+    pledge_class: profile?.pledge_class || '',
+    house_membership: profile?.house_membership || '',
+    gender: profile?.gender || '',
+    race: profile?.race || '',
+    sexual_orientation: profile?.sexual_orientation || '',
+    living_type: profile?.living_type || '',
+  });
   const [busy, setBusy] = useState(false);
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -1480,6 +1886,18 @@ function AccountView({
           last_name: last.trim(),
           majors: majors.trim() || null,
           minors: minors.trim() || null,
+          phone_number: personal.phone_number.trim() || null,
+          uid: personal.uid.trim() || null,
+          pronouns: personal.pronouns.trim() || null,
+          expected_graduation: personal.expected_graduation
+            ? Number(personal.expected_graduation)
+            : null,
+          pledge_class: personal.pledge_class.trim() || null,
+          house_membership: personal.house_membership.trim() || null,
+          gender: personal.gender.trim() || null,
+          race: personal.race.trim() || null,
+          sexual_orientation: personal.sexual_orientation.trim() || null,
+          living_type: personal.living_type.trim() || null,
         })
         .eq('user_id', profile.user_id);
       if (error) throw error;
@@ -1552,6 +1970,33 @@ function AccountView({
                   Minors
                   <Input value={minors} onChange={(e) => setMinors(e.target.value)} />
                 </label>
+                <div className="form-grid">
+                  {(
+                    [
+                      ['phone_number', 'Phone number'],
+                      ['uid', 'University ID'],
+                      ['pronouns', 'Pronouns'],
+                      ['expected_graduation', 'Graduation year'],
+                      ['pledge_class', 'Pledge class'],
+                      ['house_membership', 'House membership'],
+                      ['gender', 'Gender'],
+                      ['race', 'Race or ethnicity'],
+                      ['sexual_orientation', 'Sexual orientation'],
+                      ['living_type', 'Living situation'],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <label key={key}>
+                      {label}
+                      <Input
+                        type={key === 'expected_graduation' ? 'number' : 'text'}
+                        value={personal[key]}
+                        onChange={(event) =>
+                          setPersonal((current) => ({ ...current, [key]: event.target.value }))
+                        }
+                      />
+                    </label>
+                  ))}
+                </div>
                 <div className="form-actions">
                   <Button type="button" variant="outline" onClick={() => setEditing(false)}>
                     Cancel
@@ -1588,6 +2033,11 @@ function AccountView({
         account={data.account}
         points={data.points}
         categories={data.categories}
+      />
+      <MemberEventHistory
+        events={data.account.events}
+        userId={profile?.user_id || ''}
+        onNotice={onNotice}
       />
       <AccountSettings userId={profile?.user_id || ''} onNotice={onNotice} />
     </div>
@@ -1796,6 +2246,10 @@ function OfficerEventsView({
   const [pointType, setPointType] = useState('');
   const [registerable, setRegisterable] = useState(true);
   const [pledges, setPledges] = useState(true);
+  const [pointsOnly, setPointsOnly] = useState(false);
+  const [pointValue, setPointValue] = useState('1');
+  const [registrations, setRegistrations] = useState<string[]>([]);
+  const [attendance, setAttendance] = useState<string[]>([]);
   const load = useCallback(async () => {
     let query = requireSupabase()
       .from('events')
@@ -1814,22 +2268,27 @@ function OfficerEventsView({
     e.preventDefault();
     setBusy(true);
     try {
-      if (new Date(end) <= new Date(start)) throw new Error('End time must be after start time.');
+      if (!pointsOnly && new Date(end) <= new Date(start))
+        throw new Error('End time must be after start time.');
+      if (pointsOnly && !end) throw new Error('Choose a points deadline.');
+      if (pointsOnly && !pointType) throw new Error('Choose a point category.');
+      if (!Number.isFinite(Number(pointValue)) || Number(pointValue) < 0)
+        throw new Error('Enter a valid point value.');
       const { error } = await requireSupabase()
         .from('events')
         .insert({
           title: title.trim(),
           description: description.trim(),
-          location: location.trim(),
+          location: pointsOnly ? '' : location.trim(),
           point_type: pointType || 'No Point',
-          point_value: pointType ? 1 : 0,
-          start_time: new Date(start).toISOString(),
+          point_value: pointType ? Number(pointValue) : 0,
+          start_time: new Date(pointsOnly ? end : start).toISOString(),
           end_time: new Date(end).toISOString(),
           created_by: userId,
           created_by_position: profile?.officer_position || null,
-          is_registerable: registerable,
+          is_registerable: pointsOnly ? false : registerable,
           available_to_pledges: pledges,
-          is_non_event: false,
+          is_non_event: pointsOnly,
           status: 'pending',
         });
       if (error) throw error;
@@ -1839,6 +2298,7 @@ function OfficerEventsView({
       setStart('');
       setEnd('');
       setPointType('');
+      setPointsOnly(false);
       onNotice('Event submitted for approval.');
       await load();
     } catch (err) {
@@ -1848,10 +2308,10 @@ function OfficerEventsView({
     }
   }
   async function deleteEvent() {
-    if (!isAdmin || !selectedEvent) return;
+    if (!selectedEvent || (!isAdmin && selectedEvent.created_by !== userId)) return;
     setDeleting(true);
     try {
-      const { error } = await requireSupabase().rpc('admin_delete_event', {
+      const { error } = await requireSupabase().rpc('dsp_cancel_own_event', {
         p_event_id: selectedEvent.id,
       });
       if (error) throw error;
@@ -1871,6 +2331,33 @@ function OfficerEventsView({
       setDeleting(false);
     }
   }
+  async function openEvent(event: Event) {
+    setSelectedEvent(event);
+    setConfirmDelete(false);
+    setRegistrations([]);
+    setAttendance([]);
+    const db = requireSupabase();
+    const [registered, attended] = await Promise.all([
+      db.from('event_registration').select('user_id').eq('event_id', event.id),
+      db.from('event_attendance').select('user_id').eq('event_id', event.id),
+    ]);
+    const ids = [
+      ...new Set([
+        ...(registered.data || []).map((row) => row.user_id),
+        ...(attended.data || []).map((row) => row.user_id),
+      ]),
+    ];
+    if (!ids.length) return;
+    const users = await db.from('users').select('user_id,first_name,last_name').in('user_id', ids);
+    const names = new Map(
+      (users.data || []).map((row) => [
+        row.user_id,
+        `${row.first_name || ''} ${row.last_name || ''}`.trim(),
+      ]),
+    );
+    setRegistrations((registered.data || []).map((row) => names.get(row.user_id) || 'Member'));
+    setAttendance((attended.data || []).map((row) => names.get(row.user_id) || 'Member'));
+  }
   return (
     <div className="dashboard-grid">
       <Card>
@@ -1880,6 +2367,14 @@ function OfficerEventsView({
             New events enter the existing approval queue before members can see them.
           </p>
           <form className="stack-form" onSubmit={create}>
+            <label className="checkbox-label">
+              <input
+                type="checkbox"
+                checked={pointsOnly}
+                onChange={(event) => setPointsOnly(event.target.checked)}
+              />
+              Points only (no calendar event)
+            </label>
             <label>
               Event title
               <Input
@@ -1900,7 +2395,8 @@ function OfficerEventsView({
             <label>
               Location
               <Input
-                required
+                required={!pointsOnly}
+                disabled={pointsOnly}
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 placeholder="Where is it happening?"
@@ -1910,14 +2406,15 @@ function OfficerEventsView({
               <label>
                 Starts
                 <Input
-                  required
+                  required={!pointsOnly}
+                  disabled={pointsOnly}
                   type="datetime-local"
                   value={start}
                   onChange={(e) => setStart(e.target.value)}
                 />
               </label>
               <label>
-                Ends
+                {pointsOnly ? 'Points deadline' : 'Ends'}
                 <Input
                   required
                   type="datetime-local"
@@ -1936,6 +2433,16 @@ function OfficerEventsView({
                   </option>
                 ))}
               </select>
+            </label>
+            <label>
+              Point value
+              <Input
+                type="number"
+                min="0"
+                step="0.5"
+                value={pointValue}
+                onChange={(event) => setPointValue(event.target.value)}
+              />
             </label>
             <label className="checkbox-label">
               <input
@@ -1972,10 +2479,7 @@ function OfficerEventsView({
                   type="button"
                   className="appeal-row event-detail-trigger"
                   key={event.id}
-                  onClick={() => {
-                    setSelectedEvent(event);
-                    setConfirmDelete(false);
-                  }}
+                  onClick={() => void openEvent(event)}
                 >
                   <div>
                     <strong>{event.title}</strong>
@@ -2038,7 +2542,25 @@ function OfficerEventsView({
               {selectedEvent.description && (
                 <p className="muted event-detail-description">{selectedEvent.description}</p>
               )}
-              {isAdmin && (
+              {selectedEvent.is_registerable && (
+                <details>
+                  <summary>Registered members ({registrations.length})</summary>
+                  <ul>
+                    {registrations.map((name, index) => (
+                      <li key={index}>{name}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+              <details>
+                <summary>Attendance ({attendance.length})</summary>
+                <ul>
+                  {attendance.map((name, index) => (
+                    <li key={index}>{name}</li>
+                  ))}
+                </ul>
+              </details>
+              {(isAdmin || selectedEvent.created_by === userId) && (
                 <div className="event-detail-actions">
                   {confirmDelete ? (
                     <>
@@ -2059,7 +2581,7 @@ function OfficerEventsView({
                     </>
                   ) : (
                     <Button variant="outline" onClick={() => setConfirmDelete(true)}>
-                      Delete event
+                      Cancel event
                     </Button>
                   )}
                 </div>
@@ -2083,7 +2605,7 @@ async function uniqueEventCode() {
   }
   throw new Error('Could not create a unique check-in code. Please retry.');
 }
-type ReviewAppeal = Appeal & { event_title?: string; member_name?: string };
+type ReviewAppeal = Appeal & { event_title?: string; member_name?: string; reviewer_name?: string };
 function ReviewsView({
   userId,
   isLeader,
@@ -2098,14 +2620,19 @@ function ReviewsView({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
   const [responses, setResponses] = useState<Record<string, string>>({});
+  const [reviewTab, setReviewTab] = useState<'events' | 'appeals'>(isLeader ? 'events' : 'appeals');
+  const [appealFilter, setAppealFilter] = useState('pending');
+  const [appealSearch, setAppealSearch] = useState('');
+  const [editingEvent, setEditingEvent] = useState<Event | null>(null);
   const load = useCallback(async () => {
     setLoading(true);
     const db = requireSupabase();
     const [a, e] = await Promise.all([
       db
         .from('point_appeal')
-        .select('id,event_id,user_id,appeal_reason,picture_url,status,admin_response,created_at')
-        .eq('status', 'pending')
+        .select(
+          'id,event_id,user_id,appeal_reason,picture_url,status,admin_response,created_at,reviewed_by,reviewed_at',
+        )
         .order('created_at', { ascending: false }),
       isLeader
         ? db
@@ -2121,7 +2648,13 @@ function ReviewsView({
     if (e.error) onNotice(e.error.message);
     const appealRows = (a.data || []) as Appeal[];
     const eventIds = [...new Set(appealRows.map((row) => row.event_id))];
-    const memberIds = [...new Set(appealRows.map((row) => row.user_id))];
+    const memberIds = [
+      ...new Set(
+        appealRows.flatMap((row) =>
+          [row.user_id, row.reviewed_by].filter((id): id is string => Boolean(id)),
+        ),
+      ),
+    ];
     const [appealEvents, appealMembers] = await Promise.all([
       eventIds.length
         ? db.from('events').select('id,title').in('id', eventIds)
@@ -2142,6 +2675,7 @@ function ReviewsView({
         ...row,
         event_title: eventNames.get(row.event_id) || 'Event',
         member_name: memberNames.get(row.user_id) || 'Member',
+        reviewer_name: row.reviewed_by ? memberNames.get(row.reviewed_by) || 'Officer' : undefined,
       })),
     );
     setEvents((e.data || []) as Event[]);
@@ -2224,12 +2758,42 @@ function ReviewsView({
       setBusy('');
     }
   }
+  async function saveEvent(event: FormEvent) {
+    event.preventDefault();
+    if (!editingEvent) return;
+    setBusy(editingEvent.id);
+    try {
+      const { error } = await requireSupabase()
+        .from('events')
+        .update({
+          title: editingEvent.title,
+          description: editingEvent.description,
+          location: editingEvent.location,
+          start_time: editingEvent.start_time,
+          end_time: editingEvent.end_time,
+          point_type: editingEvent.point_type,
+          point_value: editingEvent.point_value,
+          is_registerable: editingEvent.is_registerable,
+          available_to_pledges: editingEvent.available_to_pledges,
+        })
+        .eq('id', editingEvent.id)
+        .eq('status', 'pending');
+      if (error) throw error;
+      setEditingEvent(null);
+      await load();
+      onNotice('Event updated.');
+    } catch (cause) {
+      onNotice(cause instanceof Error ? cause.message : 'Could not edit event.');
+    } finally {
+      setBusy('');
+    }
+  }
   return (
     <div className="content-stack">
       <div className="stats-grid">
         <Metric
           label="POINT APPEALS"
-          value={String(appeals.length)}
+          value={String(appeals.filter((appeal) => appeal.status === 'pending').length)}
           detail="Awaiting a decision"
           icon={Trophy}
         />
@@ -2242,66 +2806,125 @@ function ReviewsView({
           />
         )}
       </div>
-      <Card>
-        <CardContent className="panel-content">
-          <SectionTitle kicker="REVIEW QUEUE" title="Point appeals" />
-          {loading ? (
-            <p>Loading reviews…</p>
-          ) : appeals.length ? (
-            appeals.map((appeal) => (
-              <div className="review-row" key={appeal.id}>
-                <div>
-                  <p className="eyebrow">SUBMITTED {formatDate(appeal.created_at)}</p>
-                  <h3>
-                    {appeal.event_title} · {appeal.member_name}
-                  </h3>
-                  <p>{appeal.appeal_reason}</p>
-                  {appeal.picture_url && (
-                    <a
-                      href={appeal.picture_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-link"
-                    >
-                      View evidence
-                    </a>
-                  )}
-                </div>
-                <div className="review-actions">
-                  <Input
-                    aria-label="Response to member"
-                    placeholder="Response to member (optional)"
-                    value={responses[appeal.id] || ''}
-                    onChange={(e) => setResponses({ ...responses, [appeal.id]: e.target.value })}
-                  />
-                  <div>
-                    <Button
-                      variant="outline"
-                      disabled={busy === appeal.id}
-                      onClick={() => void decideAppeal(appeal, 'denied')}
-                    >
-                      Deny
-                    </Button>
-                    <Button
-                      disabled={busy === appeal.id}
-                      onClick={() => void decideAppeal(appeal, 'approved')}
-                    >
-                      Approve
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            ))
-          ) : (
-            <div className="empty-state">
-              <Check size={26} />
-              <h3>All caught up</h3>
-              <p>No point appeals are waiting for review.</p>
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Review queues">
+        {isLeader && (
+          <Button
+            role="tab"
+            aria-selected={reviewTab === 'events'}
+            variant={reviewTab === 'events' ? 'default' : 'outline'}
+            onClick={() => setReviewTab('events')}
+          >
+            Event requests ({events.length})
+          </Button>
+        )}
+        <Button
+          role="tab"
+          aria-selected={reviewTab === 'appeals'}
+          variant={reviewTab === 'appeals' ? 'default' : 'outline'}
+          onClick={() => setReviewTab('appeals')}
+        >
+          Point appeals ({appeals.length})
+        </Button>
+      </div>
+      {reviewTab === 'appeals' && (
+        <Card>
+          <CardContent className="panel-content">
+            <SectionTitle kicker="REVIEW QUEUE" title="Point appeals" />
+            <div className="form-grid mb-4">
+              <Input
+                aria-label="Search appeals"
+                placeholder="Search member or event"
+                value={appealSearch}
+                onChange={(event) => setAppealSearch(event.target.value)}
+              />
+              <select
+                aria-label="Appeal status"
+                value={appealFilter}
+                onChange={(event) => setAppealFilter(event.target.value)}
+              >
+                <option value="pending">Pending</option>
+                <option value="approved">Approved</option>
+                <option value="denied">Denied</option>
+                <option value="all">All</option>
+              </select>
             </div>
-          )}
-        </CardContent>
-      </Card>
-      {isLeader && (
+            {loading ? (
+              <p>Loading reviews…</p>
+            ) : appeals.filter(
+                (appeal) =>
+                  (appealFilter === 'all' || appeal.status === appealFilter) &&
+                  `${appeal.event_title} ${appeal.member_name}`
+                    .toLowerCase()
+                    .includes(appealSearch.toLowerCase()),
+              ).length ? (
+              appeals
+                .filter(
+                  (appeal) =>
+                    (appealFilter === 'all' || appeal.status === appealFilter) &&
+                    `${appeal.event_title} ${appeal.member_name}`
+                      .toLowerCase()
+                      .includes(appealSearch.toLowerCase()),
+                )
+                .map((appeal) => (
+                  <div className="review-row" key={appeal.id}>
+                    <div>
+                      <p className="eyebrow">SUBMITTED {formatDate(appeal.created_at)}</p>
+                      <h3>
+                        {appeal.event_title} · {appeal.member_name}
+                      </h3>
+                      <p>{appeal.appeal_reason}</p>
+                      <p>
+                        Status: {titleCase(appeal.status)}
+                        {appeal.admin_response ? ` · Response: ${appeal.admin_response}` : ''}
+                      </p>
+                      {appeal.reviewed_at && (
+                        <p>
+                          Reviewed {formatDate(appeal.reviewed_at)} by{' '}
+                          {appeal.reviewer_name || 'Officer'}
+                        </p>
+                      )}
+                      {appeal.picture_url && <AppealEvidenceLink value={appeal.picture_url} />}
+                    </div>
+                    {appeal.status === 'pending' && (
+                      <div className="review-actions">
+                        <Input
+                          aria-label="Response to member"
+                          placeholder="Response to member (optional)"
+                          value={responses[appeal.id] || ''}
+                          onChange={(e) =>
+                            setResponses({ ...responses, [appeal.id]: e.target.value })
+                          }
+                        />
+                        <div>
+                          <Button
+                            variant="outline"
+                            disabled={busy === appeal.id}
+                            onClick={() => void decideAppeal(appeal, 'denied')}
+                          >
+                            Deny
+                          </Button>
+                          <Button
+                            disabled={busy === appeal.id}
+                            onClick={() => void decideAppeal(appeal, 'approved')}
+                          >
+                            Approve
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))
+            ) : (
+              <div className="empty-state">
+                <Check size={26} />
+                <h3>All caught up</h3>
+                <p>No point appeals are waiting for review.</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+      {isLeader && reviewTab === 'events' && (
         <Card>
           <CardContent className="panel-content">
             <SectionTitle kicker="REVIEW QUEUE" title="Event requests" />
@@ -2314,9 +2937,21 @@ function ReviewsView({
                     <p>
                       {event.description || 'No description'} · {event.location}
                     </p>
+                    <p>
+                      {event.point_value || 0} {event.point_type || 'No'} points ·{' '}
+                      {event.is_registerable ? 'Registration open' : 'No registration'} ·{' '}
+                      {event.available_to_pledges ? 'Pledges allowed' : 'Brothers only'}
+                    </p>
                   </div>
                   <div className="review-actions">
                     <div>
+                      <Button
+                        variant="outline"
+                        disabled={busy === event.id}
+                        onClick={() => setEditingEvent({ ...event })}
+                      >
+                        Edit
+                      </Button>
                       <Button
                         variant="outline"
                         disabled={busy === event.id}
@@ -2344,6 +2979,105 @@ function ReviewsView({
           </CardContent>
         </Card>
       )}
+      <Dialog
+        open={Boolean(editingEvent)}
+        onOpenChange={(open) => {
+          if (!open) setEditingEvent(null);
+        }}
+      >
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
+          {editingEvent && (
+            <>
+              <DialogTitle>Edit event request</DialogTitle>
+              <DialogDescription>Changes save before approval.</DialogDescription>
+              <form className="stack-form" onSubmit={saveEvent}>
+                {(
+                  [
+                    ['title', 'Title'],
+                    ['description', 'Description'],
+                    ['location', 'Location'],
+                    ['point_type', 'Point category'],
+                  ] as const
+                ).map(([field, label]) => (
+                  <label key={field}>
+                    {label}
+                    <Input
+                      value={editingEvent[field] || ''}
+                      onChange={(event) =>
+                        setEditingEvent((current) =>
+                          current ? { ...current, [field]: event.target.value } : current,
+                        )
+                      }
+                    />
+                  </label>
+                ))}
+                <label>
+                  Point value
+                  <Input
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    value={editingEvent.point_value ?? 0}
+                    onChange={(event) =>
+                      setEditingEvent((current) =>
+                        current ? { ...current, point_value: Number(event.target.value) } : current,
+                      )
+                    }
+                  />
+                </label>
+                <label>
+                  Starts
+                  <Input
+                    type="datetime-local"
+                    value={editingEvent.start_time.slice(0, 16)}
+                    onChange={(event) =>
+                      setEditingEvent((current) =>
+                        current
+                          ? { ...current, start_time: new Date(event.target.value).toISOString() }
+                          : current,
+                      )
+                    }
+                  />
+                </label>
+                <label>
+                  Ends
+                  <Input
+                    type="datetime-local"
+                    value={editingEvent.end_time.slice(0, 16)}
+                    onChange={(event) =>
+                      setEditingEvent((current) =>
+                        current
+                          ? { ...current, end_time: new Date(event.target.value).toISOString() }
+                          : current,
+                      )
+                    }
+                  />
+                </label>
+                {(
+                  [
+                    ['is_registerable', 'Open registration'],
+                    ['available_to_pledges', 'Available to pledges'],
+                  ] as const
+                ).map(([field, label]) => (
+                  <label className="checkbox-label" key={field}>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(editingEvent[field])}
+                      onChange={(event) =>
+                        setEditingEvent((current) =>
+                          current ? { ...current, [field]: event.target.checked } : current,
+                        )
+                      }
+                    />
+                    {label}
+                  </label>
+                ))}
+                <Button disabled={busy === editingEvent.id}>Save changes</Button>
+              </form>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
