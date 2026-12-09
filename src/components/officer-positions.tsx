@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { titleCase } from '@/lib/types';
+import { officerPositions } from '@/lib/member-options';
 type Member = {
   user_id: string;
   first_name: string | null;
@@ -19,20 +20,6 @@ type Member = {
   majors: string | null;
   minors: string | null;
 };
-const positions = [
-  'president',
-  'chancellor',
-  'vp_operations',
-  'vp_scholarship',
-  'vp_marketing',
-  'historian',
-  'vp_dei',
-  'vp_pledge_ed',
-  'vp_finance',
-  'vp_professional_activities',
-  'vp_community_service',
-  'vp_brotherhood',
-];
 export function OfficerPositions({ onNotice }: { onNotice: (message: string) => void }) {
   const [members, setMembers] = useState<Member[]>([]);
   const [query, setQuery] = useState('');
@@ -151,9 +138,9 @@ export function OfficerPositions({ onNotice }: { onNotice: (message: string) => 
                 }}
               >
                 <option value="">Choose position</option>
-                {positions.map((position) => (
-                  <option key={position} value={position}>
-                    {titleCase(position)}
+                {officerPositions.map((position) => (
+                  <option key={position.value} value={position.value}>
+                    {position.label}
                   </option>
                 ))}
               </select>

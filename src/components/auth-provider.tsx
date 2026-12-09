@@ -31,7 +31,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let result = await db
       .from('users')
       .select(
-        'user_id, first_name, last_name, email, role, officer_position, approved, status, pledge_class, majors, minors, phone_number, uid, pronouns, expected_graduation, house_membership, gender, race, sexual_orientation, living_type',
+        'user_id, first_name, last_name, email, role, officer_position, approved, status, removed_from_roster_at, pledge_class, majors, minors, phone_number, uid, pronouns, expected_graduation, house_membership, gender, race, sexual_orientation, living_type',
       )
       .eq('user_id', current.id)
       .maybeSingle();
@@ -41,12 +41,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       result = await db
         .from('users')
         .select(
-          'user_id, first_name, last_name, email, role, officer_position, approved, status, pledge_class, majors, minors, phone_number, uid, pronouns, expected_graduation, house_membership, gender, race, sexual_orientation, living_type',
+          'user_id, first_name, last_name, email, role, officer_position, approved, status, removed_from_roster_at, pledge_class, majors, minors, phone_number, uid, pronouns, expected_graduation, house_membership, gender, race, sexual_orientation, living_type',
         )
         .eq('user_id', current.id)
         .maybeSingle();
     }
-    if (result.data?.status === 'deleted') {
+    if (result.data?.status === 'deleted' || result.data?.removed_from_roster_at) {
       await db.auth.signOut();
       return;
     }

@@ -36,8 +36,10 @@ The new web app now includes a semester report PDF, a history-preserving semeste
 7. `20261208000700_category_management.sql` — admin and VP Operations category changes.
 8. `20261208000800_leadership_reporting_access.sql` — leadership read access to participation and feedback for reports.
 9. `20261208000900_revoke_anon_rpc_access.sql` — removes explicit anonymous execution grants from these RPCs and the legacy deletion function.
+10. `20261208001000_feedback_access_and_house_spelling.sql` — grants president-level feedback moderation and unifies the legacy Teinken spelling under Tienken.
+11. `20261208001100_remove_member_from_roster.sql` — secures roster removal by deactivating the member while retaining historical records.
 
-The report can be generated for a selected date range and downloaded before resetting. The reset changes `current_semester_started_at`, which the existing dashboard RPCs use for current totals; it does not remove events, attendance, appeals, or feedback. The account history view can still show attended events from previous semesters. Check the live schema and RLS policies before applying these migrations; repository migrations may differ from the hosted project.
+The report can be generated for a selected date range and downloaded before resetting. VP Operations can view and download reports, member progress, and member feedback; only president-level leaders can reset the semester or moderate feedback. The reset changes `current_semester_started_at`, which the existing dashboard RPCs use for current totals; it does not remove events, attendance, appeals, or feedback. The account history view can still show attended events from previous semesters. Check the live schema and RLS policies before applying these migrations; repository migrations may differ from the hosted project.
 
 ### Password reset links
 

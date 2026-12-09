@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { houseOptions, officerPositions } from '@/lib/member-options';
+import { PledgeClassPicker } from '@/components/pledge-class-picker';
 
 type Member = {
   user_id: string;
@@ -63,6 +65,7 @@ export function MemberManagement({
           .select(
             'user_id,first_name,last_name,email,role,approved,status,officer_position,house_membership,pledge_class,expected_graduation,majors,minors,phone_number',
           )
+          .is('removed_from_roster_at', null)
           .order('last_name')
           .range(offset, offset + 999);
         if (result.error) throw result.error;
@@ -81,7 +84,11 @@ export function MemberManagement({
   }, [load]);
   function open(member: Member) {
     setSelected(member);
-    setDraft({ ...member });
+    setDraft({
+      ...member,
+      house_membership:
+        member.house_membership?.toLowerCase() === 'teinken' ? 'Tienken' : member.house_membership,
+    });
   }
   function change<K extends keyof Member>(key: K, value: Member[K]) {
     setDraft((old) => (old ? { ...old, [key]: value } : old));
@@ -155,15 +162,16 @@ export function MemberManagement({
     if (
       !draft ||
       draft.user_id === currentUserId ||
-      !window.confirm(`Remove ${draft.first_name} ${draft.last_name} from the roster?`)
+      !window.confirm(
+        `Remove ${draft.first_name} ${draft.last_name} from the active roster? Their event and point history will be kept.`,
+      )
     )
       return;
     setBusy(true);
     try {
-      const { error: deleteError } = await requireSupabase()
-        .from('users')
-        .delete()
-        .eq('user_id', draft.user_id);
+      const { error: deleteError } = await requireSupabase().rpc('dsp_remove_member_from_roster', {
+        p_user_id: draft.user_id,
+      });
       if (deleteError) throw deleteError;
       setSelected(null);
       setDraft(null);
@@ -306,27 +314,53 @@ export function MemberManagement({
                 {draft.role === 'officer' && (
                   <label>
                     Officer position
-                    <Input
+                    <select
                       value={draft.officer_position || ''}
                       onChange={(event) => change('officer_position', event.target.value)}
-                    />
+                    >
+                      <option value="">Choose a position</option>
+                      {draft.officer_position &&
+                        !officerPositions.some((item) => item.value === draft.officer_position) && (
+                          <option value={draft.officer_position}>
+                            {draft.officer_position} (existing)
+                          </option>
+                        )}
+                      {officerPositions.map((item) => (
+                        <option key={item.value} value={item.value}>
+                          {item.label}
+                        </option>
+                      ))}
+                    </select>
                   </label>
                 )}
                 <div className="form-grid">
                   <label>
                     House membership
-                    <Input
+                    <select
                       value={draft.house_membership || ''}
                       onChange={(event) => change('house_membership', event.target.value)}
-                    />
+                    >
+                      <option value="">No house</option>
+                      {draft.house_membership &&
+                        !houseOptions.some((name) => name === draft.house_membership) && (
+                          <option value={draft.house_membership}>
+                            {draft.house_membership} (existing)
+                          </option>
+                        )}
+                      {houseOptions.map((name) => (
+                        <option key={name} value={name}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
                   </label>
-                  <label>
-                    Pledge class
-                    <Input
+                  <div className="member-picker-field">
+                    <span>Pledge class</span>
+                    <PledgeClassPicker
                       value={draft.pledge_class || ''}
-                      onChange={(event) => change('pledge_class', event.target.value)}
+                      onChange={(value) => change('pledge_class', value)}
                     />
-                  </label>
+                  </div>
                 </div>
                 <label>
                   Graduation year
@@ -403,7 +437,6 @@ export function MemberManagement({
                 'email',
                 'phone_number',
                 'uid',
-                'pledge_class',
                 'expected_graduation',
                 'majors',
               ] as const
@@ -428,6 +461,13 @@ export function MemberManagement({
                 />
               </label>
             ))}
+            <div className="member-picker-field">
+              <span>Pledge class</span>
+              <PledgeClassPicker
+                value={intake.pledge_class}
+                onChange={(value) => setIntake((old) => ({ ...old, pledge_class: value }))}
+              />
+            </div>
             <label>
               Standing
               <select

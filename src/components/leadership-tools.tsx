@@ -29,7 +29,13 @@ type Event = {
   status: string;
 };
 type RecordRow = { user_id: string; event_id: string };
-export function FeedbackInbox({ onNotice }: { onNotice: (message: string) => void }) {
+export function FeedbackInbox({
+  onNotice,
+  canManage,
+}: {
+  onNotice: (message: string) => void;
+  canManage: boolean;
+}) {
   const [items, setItems] = useState<Feedback[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
   const [filter, setFilter] = useState('pending');
@@ -111,32 +117,36 @@ export function FeedbackInbox({ onNotice }: { onNotice: (message: string) => voi
                   </p>
                   <p>{item.message}</p>
                 </div>
-                <div className="flex gap-2">
-                  {item.status === 'pending' ? (
+                {canManage ? (
+                  <div className="flex gap-2">
+                    {item.status === 'pending' ? (
+                      <Button
+                        disabled={busy === item.id}
+                        onClick={() => void update(item, 'resolved')}
+                      >
+                        Resolve
+                      </Button>
+                    ) : (
+                      <Button
+                        disabled={busy === item.id}
+                        onClick={() => void update(item, 'pending')}
+                      >
+                        Reopen
+                      </Button>
+                    )}
                     <Button
+                      variant="outline"
                       disabled={busy === item.id}
-                      onClick={() => void update(item, 'resolved')}
+                      onClick={() => {
+                        if (window.confirm('Delete this feedback?')) void update(item);
+                      }}
                     >
-                      Resolve
+                      Delete
                     </Button>
-                  ) : (
-                    <Button
-                      disabled={busy === item.id}
-                      onClick={() => void update(item, 'pending')}
-                    >
-                      Reopen
-                    </Button>
-                  )}
-                  <Button
-                    variant="outline"
-                    disabled={busy === item.id}
-                    onClick={() => {
-                      if (window.confirm('Delete this feedback?')) void update(item);
-                    }}
-                  >
-                    Delete
-                  </Button>
-                </div>
+                  </div>
+                ) : (
+                  <span className="muted">{item.status}</span>
+                )}
               </div>
             ))}
         </div>

@@ -263,6 +263,7 @@ function WorkspaceContent({ children }: { children: React.ReactNode }) {
   const isOperations =
     profile?.role === 'admin' ||
     (profile?.role === 'officer' && profile.officer_position === 'vp_operations');
+  const isReporting = isLeader || isOperations;
   const isScholarship =
     profile?.role === 'admin' ||
     profile?.role === 'president' ||
@@ -439,11 +440,13 @@ function WorkspaceContent({ children }: { children: React.ReactNode }) {
         </Card>
       </div>
     );
-  if (['semester-report', 'member-feedback', 'member-progress'].includes(section) && !isLeader)
+  if (['semester-report', 'member-feedback', 'member-progress'].includes(section) && !isReporting)
     return (
       <div className="center-screen">
         <Card>
-          <CardContent className="panel-content">President access required.</CardContent>
+          <CardContent className="panel-content">
+            Leadership or Operations access required.
+          </CardContent>
         </Card>
       </div>
     );
@@ -538,14 +541,14 @@ function WorkspaceContent({ children }: { children: React.ReactNode }) {
                   close={() => setMobileMenu(false)}
                 />
               )}
-              {isLeader && (
+              {isReporting && (
                 <NavItem
                   item={{ href: '/semester-report', label: 'Semester report', icon: BarChart3 }}
                   active={pathname === '/semester-report'}
                   close={() => setMobileMenu(false)}
                 />
               )}
-              {isLeader && (
+              {isReporting && (
                 <NavItem
                   item={{
                     href: '/member-feedback',
@@ -556,7 +559,7 @@ function WorkspaceContent({ children }: { children: React.ReactNode }) {
                   close={() => setMobileMenu(false)}
                 />
               )}
-              {isLeader && (
+              {isReporting && (
                 <NavItem
                   item={{ href: '/member-progress', label: 'Member progress', icon: Trophy }}
                   active={pathname === '/member-progress'}
@@ -776,14 +779,16 @@ function WorkspaceContent({ children }: { children: React.ReactNode }) {
                   <InsightsView />
                   <AdvancedAnalytics
                     position={profile?.officer_position || null}
-                    leader={isLeader}
+                    leader={isReporting}
                   />
                 </div>
               )}
               {section === 'semester-report' && (
-                <SemesterReport onNotice={setNotice} onReset={load} />
+                <SemesterReport onNotice={setNotice} onReset={load} canReset={isLeader} />
               )}
-              {section === 'member-feedback' && <FeedbackInbox onNotice={setNotice} />}
+              {section === 'member-feedback' && (
+                <FeedbackInbox onNotice={setNotice} canManage={isLeader} />
+              )}
               {section === 'member-progress' && <MemberProgress onNotice={setNotice} />}
               {section === 'operations' && (
                 <div className="content-stack">
@@ -2838,6 +2843,7 @@ function ReviewsView({
                 onChange={(event) => setAppealSearch(event.target.value)}
               />
               <select
+                className="review-filter-select"
                 aria-label="Appeal status"
                 value={appealFilter}
                 onChange={(event) => setAppealFilter(event.target.value)}

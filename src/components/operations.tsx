@@ -40,6 +40,7 @@ export function OperationsCategories({
   });
   const [categoryBusy, setCategoryBusy] = useState(false);
   const [editingCategory, setEditingCategory] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState('');
   useEffect(() => setOrder(categories), [categories]);
   const changed = order.some((category, index) => category.id !== categories[index]?.id);
 
@@ -106,7 +107,7 @@ export function OperationsCategories({
     setCategoryBusy(true);
     try {
       const result = await requireSupabase().rpc('dsp_save_point_category', {
-        p_id: editingCategory,
+        p_id: null,
         p_name: categoryForm.name.trim().toLowerCase().replace(/\s+/g, '_'),
         p_display_name: categoryForm.display_name.trim(),
         p_threshold: threshold,
@@ -115,11 +116,35 @@ export function OperationsCategories({
       });
       if (result.error) throw result.error;
       setCategoryForm({ name: '', display_name: '', threshold: '0', color: '#713593', icon: '⭐' });
-      setEditingCategory(null);
       await reload();
       onNotice('Point category saved.');
     } catch (cause) {
       onNotice(cause instanceof Error ? cause.message : 'Could not save category.');
+    } finally {
+      setCategoryBusy(false);
+    }
+  }
+  async function saveName(category: OrderedCategory) {
+    if (!editingName.trim()) {
+      onNotice('Enter a category display name.');
+      return;
+    }
+    setCategoryBusy(true);
+    try {
+      const { error } = await requireSupabase().rpc('dsp_save_point_category', {
+        p_id: category.id,
+        p_name: category.name,
+        p_display_name: editingName.trim(),
+        p_threshold: category.threshold,
+        p_color: category.color || '#713593',
+        p_icon: category.icon || '⭐',
+      });
+      if (error) throw error;
+      await reload();
+      setEditingCategory(null);
+      onNotice('Category name saved.');
+    } catch (cause) {
+      onNotice(cause instanceof Error ? cause.message : 'Could not save category name.');
     } finally {
       setCategoryBusy(false);
     }
@@ -156,7 +181,27 @@ export function OperationsCategories({
               <li key={category.id}>
                 <span className="operations-category-number">{index + 1}</span>
                 <div className="operations-category-info">
-                  <strong>{category.display_name}</strong>
+                  {editingCategory === category.id ? (
+                    <span className="operations-target-editor operations-name-editor">
+                      <Input
+                        aria-label={`${category.display_name} display name`}
+                        value={editingName}
+                        onChange={(event) => setEditingName(event.target.value)}
+                      />
+                      <Button
+                        size="sm"
+                        disabled={categoryBusy}
+                        onClick={() => void saveName(category)}
+                      >
+                        Save name
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => setEditingCategory(null)}>
+                        Cancel
+                      </Button>
+                    </span>
+                  ) : (
+                    <strong>{category.display_name}</strong>
+                  )}
                   {editing === category.id ? (
                     <span className="operations-target-editor">
                       <Input
@@ -190,13 +235,7 @@ export function OperationsCategories({
                     size="sm"
                     onClick={() => {
                       setEditingCategory(category.id);
-                      setCategoryForm({
-                        name: category.name,
-                        display_name: category.display_name,
-                        threshold: String(category.threshold),
-                        color: category.color || '#713593',
-                        icon: category.icon || '⭐',
-                      });
+                      setEditingName(category.display_name);
                     }}
                   >
                     Edit category
@@ -254,13 +293,12 @@ export function OperationsCategories({
       </Card>
       <Card>
         <CardContent className="panel-content">
-          <h2>{editingCategory ? 'Edit category' : 'Add category'}</h2>
+          <h2>Add category</h2>
           <form className="stack-form operations-category-form mt-4" onSubmit={saveCategory}>
             <label>
               Category key
               <Input
                 required
-                disabled={Boolean(editingCategory)}
                 value={categoryForm.name}
                 onChange={(event) =>
                   setCategoryForm((old) => ({ ...old, name: event.target.value }))
@@ -311,24 +349,6 @@ export function OperationsCategories({
             </label>
             <div className="form-actions">
               <Button disabled={categoryBusy}>Save category</Button>
-              {editingCategory && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setEditingCategory(null);
-                    setCategoryForm({
-                      name: '',
-                      display_name: '',
-                      threshold: '0',
-                      color: '#713593',
-                      icon: '⭐',
-                    });
-                  }}
-                >
-                  Cancel
-                </Button>
-              )}
             </div>
           </form>
         </CardContent>

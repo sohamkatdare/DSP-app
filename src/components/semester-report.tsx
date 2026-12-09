@@ -72,9 +72,11 @@ async function allRows<T>(
 export function SemesterReport({
   onNotice,
   onReset,
+  canReset,
 }: {
   onNotice: (message: string) => void;
   onReset: () => Promise<void>;
+  canReset: boolean;
 }) {
   const [start, setStart] = useState('');
   const [end, setEnd] = useState(new Date().toISOString().slice(0, 10));
@@ -333,10 +335,7 @@ export function SemesterReport({
       <Card>
         <CardContent className="panel-content">
           <h2>Semester report</h2>
-          <p className="muted">
-            Select a period, generate a snapshot, then download its PDF before starting a new
-            semester.
-          </p>
+          <p className="muted">Select a period, generate a snapshot, then download its PDF.</p>
           <div className="form-grid mt-4">
             <label>
               From
@@ -377,31 +376,33 @@ export function SemesterReport({
           )}
         </CardContent>
       </Card>
-      <Card>
-        <CardContent className="panel-content">
-          <h2>Start a new semester</h2>
-          <p className="muted">
-            This sets the start date used by current-semester points and dashboards. Past events,
-            attendance, feedback, and reports stay in the database.
-          </p>
-          <p className="muted">
-            Generate and download a report first. To confirm, type START NEW SEMESTER.
-          </p>
-          <Input
-            aria-label="Confirm new semester"
-            value={confirm}
-            onChange={(event) => setConfirm(event.target.value)}
-            disabled={!report || busy}
-          />
-          <Button
-            className="mt-4"
-            disabled={!report || confirm !== 'START NEW SEMESTER' || busy}
-            onClick={() => void reset()}
-          >
-            Start new semester
-          </Button>
-        </CardContent>
-      </Card>
+      {canReset && (
+        <Card>
+          <CardContent className="panel-content">
+            <h2>Start a new semester</h2>
+            <p className="muted">
+              This sets the start date used by current-semester points and dashboards. Past events,
+              attendance, feedback, and reports stay in the database.
+            </p>
+            <p className="muted">
+              Generate and download a report first. To confirm, type START NEW SEMESTER.
+            </p>
+            <Input
+              aria-label="Confirm new semester"
+              value={confirm}
+              onChange={(event) => setConfirm(event.target.value)}
+              disabled={!report || busy}
+            />
+            <Button
+              className="mt-4"
+              disabled={!report || confirm !== 'START NEW SEMESTER' || busy}
+              onClick={() => void reset()}
+            >
+              Start new semester
+            </Button>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
