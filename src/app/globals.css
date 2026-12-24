@@ -2508,6 +2508,9 @@ a {
 .pledge-class-picker {
   min-width: 0;
 }
+.pledge-class-picker {
+  position: relative;
+}
 .member-picker-field > span {
   display: block;
   margin-bottom: 7px;
@@ -2532,6 +2535,10 @@ a {
 .pledge-class-trigger svg {
   flex: none;
   color: #786b80;
+  transition: transform 180ms ease;
+}
+.pledge-class-trigger[aria-expanded='true'] svg {
+  transform: rotate(180deg);
 }
 .pledge-class-trigger:focus-visible,
 .pledge-class-panel button:focus-visible,
@@ -2540,11 +2547,37 @@ a {
   outline-offset: 2px;
 }
 .pledge-class-panel {
-  margin-top: 7px;
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 0;
+  right: 0;
+  z-index: 20;
   border: 1px solid #e5dbe9;
   border-radius: 10px;
   background: #fcfafc;
   padding: 11px;
+  box-shadow: 0 14px 32px rgba(39, 24, 50, 0.16);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-6px) scale(0.98);
+  transform-origin: top center;
+  transition:
+    opacity 180ms ease,
+    transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    visibility 180ms;
+}
+.pledge-class-panel[data-open='true'] {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pledge-class-trigger svg,
+  .pledge-class-panel {
+    transition: none;
+  }
 }
 .pledge-class-panel input {
   width: 100%;

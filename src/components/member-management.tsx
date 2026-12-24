@@ -21,7 +21,7 @@ type Member = {
   officer_position: string | null;
   house_membership: string | null;
   pledge_class: string | null;
-  expected_graduation: number | null;
+  expected_graduation: number | string | null;
   majors: string | null;
   minors: string | null;
   phone_number: string | null;
@@ -42,6 +42,7 @@ export function MemberManagement({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [saveError, setSaveError] = useState('');
   const [creating, setCreating] = useState(false);
   const [intake, setIntake] = useState({
     first_name: '',
@@ -83,6 +84,7 @@ export function MemberManagement({
     void load();
   }, [load]);
   function open(member: Member) {
+    setSaveError('');
     setSelected(member);
     setDraft({
       ...member,
@@ -96,6 +98,15 @@ export function MemberManagement({
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!draft) return;
+    setSaveError('');
+    const graduation = String(draft.expected_graduation ?? '').trim();
+    if (
+      graduation &&
+      (!/^\d{4}$/.test(graduation) || Number(graduation) < 1900 || Number(graduation) > 2200)
+    ) {
+      setSaveError('Enter a graduation year between 1900 and 2200, or leave it blank.');
+      return;
+    }
     setBusy(true);
     try {
       const { error: saveError } = await requireSupabase().rpc('dsp_update_member', {
@@ -105,18 +116,49 @@ export function MemberManagement({
         p_status: draft.status || 'active',
         p_house_membership: draft.house_membership || '',
         p_pledge_class: draft.pledge_class || '',
-        p_expected_graduation: draft.expected_graduation,
+        p_expected_graduation: graduation ? Number(graduation) : null,
         p_majors: draft.majors || '',
         p_minors: draft.minors || '',
         p_officer_position: draft.officer_position || null,
       });
       if (saveError) throw saveError;
+      const { data: saved, error: readError } = await requireSupabase()
+        .from('users')
+        .select(
+          'user_id,first_name,last_name,email,role,approved,status,officer_position,house_membership,pledge_class,expected_graduation,majors,minors,phone_number',
+        )
+        .eq('user_id', draft.user_id)
+        .single();
+      if (readError) throw readError;
+      if (!saved)
+        throw new Error(
+          'The saved member could not be reloaded. Please refresh and check their details.',
+        );
+      const textValue = (value: string | number | null | undefined) => String(value ?? '').trim();
+      if (
+        saved.role !== draft.role ||
+        saved.approved !== draft.approved ||
+        saved.status !== (draft.status || 'active') ||
+        textValue(saved.house_membership) !== textValue(draft.house_membership) ||
+        textValue(saved.pledge_class) !== textValue(draft.pledge_class) ||
+        textValue(saved.expected_graduation) !== graduation ||
+        textValue(saved.majors) !== textValue(draft.majors) ||
+        textValue(saved.minors) !== textValue(draft.minors) ||
+        textValue(saved.officer_position) !==
+          (draft.role === 'officer' ? textValue(draft.officer_position) : '')
+      ) {
+        throw new Error(
+          'The update was not reflected in the member record. Please refresh and try again.',
+        );
+      }
+      setMembers((current) =>
+        current.map((member) => (member.user_id === saved.user_id ? (saved as Member) : member)),
+      );
       setSelected(null);
       setDraft(null);
-      await load();
       onNotice('Member details saved.');
     } catch (cause) {
-      onNotice(cause instanceof Error ? cause.message : 'Could not save member.');
+      setSaveError(cause instanceof Error ? cause.message : 'Could not save member.');
     } finally {
       setBusy(false);
     }
@@ -264,6 +306,7 @@ export function MemberManagement({
           if (!open && !busy) {
             setSelected(null);
             setDraft(null);
+            setSaveError('');
           }
         }}
       >
@@ -365,16 +408,10 @@ export function MemberManagement({
                 <label>
                   Graduation year
                   <Input
-                    type="number"
-                    min="1900"
-                    max="2200"
+                    type="text"
+                    inputMode="numeric"
                     value={draft.expected_graduation ?? ''}
-                    onChange={(event) =>
-                      change(
-                        'expected_graduation',
-                        event.target.value ? Number(event.target.value) : null,
-                      )
-                    }
+                    onChange={(event) => change('expected_graduation', event.target.value)}
                   />
                 </label>
                 <label>
@@ -391,6 +428,11 @@ export function MemberManagement({
                     onChange={(event) => change('minors', event.target.value)}
                   />
                 </label>
+                {saveError && (
+                  <p role="alert" className="form-message">
+                    {saveError}
+                  </p>
+                )}
                 <div className="form-actions">
                   <Button
                     type="button"
@@ -402,7 +444,9 @@ export function MemberManagement({
                   >
                     Cancel
                   </Button>
-                  <Button disabled={busy}>{busy ? 'Saving…' : 'Save member'}</Button>
+                  <Button type="submit" disabled={busy}>
+                    {busy ? 'Saving…' : 'Save member'}
+                  </Button>
                 </div>
               </form>
               <Button

@@ -35,35 +35,33 @@ export function PledgeClassPicker({
         <span>{value || 'No class'}</span>
         <ChevronDown size={16} aria-hidden="true" />
       </button>
-      {open && (
-        <div className="pledge-class-panel">
-          <input
-            aria-label="Search pledge classes"
-            placeholder="Search Alpha through Alpha Omega"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          {value && (
-            <button type="button" className="pledge-class-clear" onClick={() => choose('')}>
-              Clear selection
+      <div className="pledge-class-panel" data-open={open} aria-hidden={!open} inert={!open}>
+        <input
+          aria-label="Search pledge classes"
+          placeholder="Search Alpha through Alpha Omega"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        {value && (
+          <button type="button" className="pledge-class-clear" onClick={() => choose('')}>
+            Clear selection
+          </button>
+        )}
+        <div className="pledge-class-grid" role="group" aria-label="Pledge class options">
+          {options.map((name) => (
+            <button
+              type="button"
+              key={name}
+              className={value === name ? 'selected' : ''}
+              aria-pressed={value === name}
+              onClick={() => choose(name)}
+            >
+              {name}
             </button>
-          )}
-          <div className="pledge-class-grid" role="group" aria-label="Pledge class options">
-            {options.map((name) => (
-              <button
-                type="button"
-                key={name}
-                className={value === name ? 'selected' : ''}
-                aria-pressed={value === name}
-                onClick={() => choose(name)}
-              >
-                {name}
-              </button>
-            ))}
-            {!options.length && <p>No matching classes.</p>}
-          </div>
+          ))}
+          {!options.length && <p>No matching classes.</p>}
         </div>
-      )}
+      </div>
     </div>
   );
 }
